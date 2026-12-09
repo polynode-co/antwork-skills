@@ -1,7 +1,7 @@
 ---
 name: antwork
-description: Schedule and publish social media posts to LinkedIn, X, Instagram, Threads, Facebook, TikTok, YouTube and Pinterest through Antwork's MCP server. Use when the user wants to draft a post, schedule one for later, publish now, plan a content calendar, check how posts performed, or connect a social account. Handles the draft-then-publish two-step, per-account voice matching, and per-platform character limits.
-version: 1.0.4
+description: Schedule and publish social media posts to LinkedIn, X, Facebook, Instagram, Threads, TikTok, YouTube, Pinterest, Bluesky, Mastodon, Telegram, Discord, Slack and Google Business Profile through Antwork's MCP server. Use when the user wants to draft a post, schedule one for later, publish now, plan a content calendar, check how posts performed, or connect a social account. Handles the draft-then-publish two-step, per-account voice matching, and per-platform character limits.
+version: 1.0.5
 metadata:
   openclaw:
     emoji: "🐜"
@@ -57,9 +57,12 @@ There is **no** `platforms` or `platform_texts` argument. `create_post` writes t
 
 | Platform | Limit | Platform | Limit |
 |---|---|---|---|
-| X | 280 | Instagram | 2,200 |
+| X | 280 (25,000 with X Premium) | Discord | 2,000 |
+| Bluesky | 300 | Instagram | 2,200 |
+| Mastodon | 500 | TikTok | 2,200 |
 | Threads | 500 | LinkedIn | 3,000 |
-| Pinterest | 800 | TikTok | 2,200 |
+| Pinterest | 800 | Slack | 4,000 |
+| Google Business Profile | 1,500 | Telegram | 4,096 (1,024 with media) |
 | YouTube | 5,000 | Facebook | 63,206 |
 
 Keep posts short by default. LinkedIn is the one place where 300–600 words is fine. Trim before dispatching — `schedule_post` and `publish_post` refuse over-limit text rather than truncating it.
