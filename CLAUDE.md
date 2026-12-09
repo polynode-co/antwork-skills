@@ -17,11 +17,12 @@ suite (the only build copies files, below) — correctness means the instruction
   plugin lists them in `plugin/.claude-plugin/plugin.json` `agents`, which replaces the default `agents/` scan;
   add or rename an agent there too.
 - `plugin/` — the Claude plugin, the folder the Claude Directory reads (plugin path `plugin`). Its
-  `.claude-plugin/plugin.json` and `README.md` are edited there. Its `skills/`, `.mcp.json`, `LICENSE` and
-  icon are copies made by `./build-plugin.sh`: **after any change to `skills/` or `.mcp.json`, run it and
+  `.claude-plugin/plugin.json` and `README.md` are edited there. Its `skills/`, `.mcp.json` and `LICENSE`
+  are copies made by `./build-plugin.sh`: **after any change to `skills/` or `.mcp.json`, run it and
   commit `plugin/`**; CI (`build-plugin.sh --check`) fails while it is stale. Never edit `plugin/skills/`.
   It is a separate folder because the Directory refuses repo files in a plugin (this `CLAUDE.md`, scripts,
-  other clients' manifests), so nothing but what the plugin loads goes in it. Keep image file names and
+  other clients' manifests), so nothing but what the plugin loads goes in it. Keep images (the Directory refuses ones it
+  cannot check; it refused 1.7.0 for the icon), image file names and
   `curl … | sh` out of `plugin/`, and `$`-variables out of its agents, which the Directory scan flags.
 - `.claude-plugin/marketplace.json` — the self-hosted marketplace; it lists `./plugin`.
 - `install.sh` / `uninstall.sh` — non-plugin install path.

@@ -1,7 +1,7 @@
 name: plugin folder
 
 # plugin/ is what the Claude Directory reads and the marketplace installs. Its
-# skills/, .mcp.json, LICENSE and icon are copies made by build-plugin.sh, so
+# skills/, .mcp.json and LICENSE are copies made by build-plugin.sh, so
 # fail any change that edits the sources without refreshing the copies.
 
 on:

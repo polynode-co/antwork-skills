@@ -31,8 +31,8 @@ Iker submits it from his Claude account. Nothing here is submitted.
 | Branch or tag | leave empty (follows `main`) |
 
 Then **Validate**. The plugin is the `plugin/` folder, so the portal reads and scans only that folder.
-It holds just what the plugin loads: the skills and agents, the MCP server entry, its own README, the
-license and the listing icon. The repo's other files (`CLAUDE.md`, the install scripts, the Cursor and
+It holds just what the plugin loads: the skills and agents, the MCP server entry, its own README and the
+license. No images: the portal refuses images it cannot check (it refused 1.7.0 for a bundled icon). The repo's other files (`CLAUDE.md`, the install scripts, the Cursor and
 OpenClaw copies, these docs) sit outside it, because the portal refuses them in a plugin folder for an
 organization that isn't Verified.
 
@@ -48,7 +48,7 @@ all of them except the name finding below:
   > (https://api.antwork.io/mcp), which is already submitted to the Directory, with the skills that use it.
   > It has no connection to Agentwork or Atwork, and its name, icon and descriptions all say Antwork.
 
-- **Unknown keys in plugin.json** (`icon`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl`,
+- **Unknown keys in plugin.json** (`documentationUrl`, `supportUrl`, `privacyPolicyUrl`,
   `termsOfServiceUrl`): warnings only. They are the Directory's own listing fields, so they stay.
 
 The repo root also holds `.claude-plugin/marketplace.json`, the self-hosted marketplace behind
@@ -65,9 +65,9 @@ There is nothing to type here: the portal reads the listing from `plugin/.claude
 | Name | `antwork` |
 | Display name | Antwork |
 | Description | Plan, draft, schedule and publish across 14 networks from chat: Instagram, TikTok, LinkedIn, YouTube, X, Facebook, Threads, Pinterest, Bluesky, Mastodon, Discord, Telegram, Slack and Google Business Profile. Free plan, OAuth sign-in, no API key. Adds skills for content calendars, repurposing one piece across platforms, cutting a long video into captioned Shorts, campaigns, post ideas, variations on what went viral, build-in-public posts from your commits, brand voice, analytics and audits, plus 5 audit agents. |
-| Version | 1.7.0 |
+| Version | 1.7.1 |
 | Author | Polynode Technologies, S.L. (https://polynode.co) |
-| Icon | the 512×512 Antwork logo, in the plugin's `.claude-plugin` folder, where the Directory takes the listing icon from on the first submission |
+| Icon | set in the Directory listing, not in the plugin: the 512×512 Antwork logo is `assets/icon.png` at the repo root |
 | Homepage | https://antwork.io |
 | Documentation | https://antwork.io/docs/skills |
 | Support | https://antwork.io/contact |
