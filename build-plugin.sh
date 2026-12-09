@@ -12,8 +12,9 @@
 #   plugin/skills/                  <- skills/
 #   plugin/.mcp.json                <- .mcp.json
 #   plugin/LICENSE                  <- LICENSE
-#   plugin/.claude-plugin/icon.png  <- assets/icon.png (the Directory's listing icon)
 # Edited by hand: plugin/.claude-plugin/plugin.json and plugin/README.md.
+# No images: the Directory refuses images it cannot check (it refused 1.7.0 for
+# a bundled icon), and the listing icon is set in the Directory itself.
 #
 #   ./build-plugin.sh          rewrite the copied files
 #   ./build-plugin.sh --check  fail if they differ from the sources (CI)
@@ -30,7 +31,6 @@ build_into() {
   find "$out/skills" \( -name .DS_Store -o -name Thumbs.db \) -delete
   cp "$ROOT/.mcp.json" "$out/.mcp.json"
   cp "$ROOT/LICENSE" "$out/LICENSE"
-  cp "$ROOT/assets/icon.png" "$out/.claude-plugin/icon.png"
 }
 
 if [ "${1:-}" = "--check" ]; then
@@ -39,7 +39,7 @@ if [ "${1:-}" = "--check" ]; then
   build_into "$STAGE"
   status=0
   diff -r "$STAGE/skills" "$PLUGIN/skills" || status=1
-  for f in .mcp.json LICENSE .claude-plugin/icon.png; do
+  for f in .mcp.json LICENSE; do
     cmp -s "$STAGE/$f" "$PLUGIN/$f" || { echo "plugin/$f differs from its source" >&2; status=1; }
   done
   for f in .claude-plugin/plugin.json README.md; do

@@ -182,7 +182,7 @@ antwork-skills/
 ├── plugin/                   # the Claude plugin (Claude Code, the Claude Directory)
 │   ├── .claude-plugin/plugin.json   # plugin manifest (edited here)
 │   ├── README.md             # the plugin's own README, shown in the Directory (edited here)
-│   └── skills/, .mcp.json, LICENSE, icon   # copied by build-plugin.sh; never edit by hand
+│   └── skills/, .mcp.json, LICENSE   # copied by build-plugin.sh; never edit by hand
 ├── build-plugin.sh           # refreshes plugin/ from skills/; --check in CI
 ├── .claude-plugin/marketplace.json  # self-hosted marketplace: lists ./plugin
 ├── .mcp.json                 # Antwork MCP server (copied into plugin/)
