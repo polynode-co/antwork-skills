@@ -1,7 +1,7 @@
 ---
 name: antwork
 description: Schedule and publish social media posts to LinkedIn, X, Instagram, Threads, Facebook, TikTok, YouTube and Pinterest through Antwork's MCP server. Use when the user wants to draft a post, schedule one for later, publish now, plan a content calendar, check how posts performed, or connect a social account. Handles the draft-then-publish two-step, per-account voice matching, and per-platform character limits.
-version: 1.0.3
+version: 1.0.4
 metadata:
   openclaw:
     emoji: "🐜"
@@ -11,6 +11,8 @@ metadata:
 # Posting to social media with Antwork
 
 Antwork is an MCP-native social-media scheduler. Your agent talks to it over MCP and it handles the platform APIs, OAuth tokens, scheduling and publishing.
+
+Antwork is open source (AGPL): https://github.com/polynode-co/antwork
 
 This skill is self-contained. It codifies the mistakes assistants make against the server, so the post ships correctly the first time.
 
