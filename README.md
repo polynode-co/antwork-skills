@@ -6,6 +6,8 @@
 
 It works in VS Code (GitHub Copilot chat), Claude, ChatGPT, Cursor, Cline and any other client that speaks MCP. The free plan covers 2 social accounts and 10 posts a month with no card; paid plans start at $19 a month ([pricing](https://antwork.io/pricing?utm_source=github&utm_medium=readme&utm_campaign=antwork_skills)).
 
+Antwork is open source (AGPL): https://github.com/polynode-co/antwork
+
 ## Install in one line
 
 Pick your agent. Each line adds the Antwork skills (including [`/antwork ship`](skills/antwork-ship/SKILL.md), which turns your commits and releases into posts); the plugin lines also connect the MCP server.

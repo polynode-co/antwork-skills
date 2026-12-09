@@ -4,6 +4,8 @@
 
 This plugin bundles the Antwork connector (`https://api.antwork.io/mcp`) with skills for the multi-step workflows. The connector alone handles single steps: drafting one post, scheduling, publishing, media and connecting accounts. The skills cover the work that takes several steps and some judgment.
 
+Antwork is open source (AGPL): https://github.com/polynode-co/antwork
+
 ## Get started
 
 In claude.ai and Cowork, add Antwork from **Customize > Plugins**. In Claude Code:
