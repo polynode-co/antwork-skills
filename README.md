@@ -1,6 +1,6 @@
 # Antwork: post to LinkedIn, X, Instagram and more from your AI
 
-[![skills.sh](https://skills.sh/b/polynode-co/antwork-skills)](https://skills.sh/polynode-co/antwork-skills)
+[![skills.sh](https://skills.sh/b/polynode-co/antwork-skills)](https://skills.sh/polynode-co/antwork-skills) [![Antwork MCP server on Glama](https://glama.ai/mcp/servers/polynode-co/antwork-skills/badges/score.svg)](https://glama.ai/mcp/servers/polynode-co/antwork-skills)
 
 **AI assistants have no built-in connector for posting to social media.** To let your assistant draft, schedule and publish posts, you connect it to an MCP server that holds the platform permissions. [Antwork](https://antwork.io?utm_source=github&utm_medium=readme&utm_campaign=antwork_skills) is that server: connect `https://api.antwork.io/mcp` once, sign in with OAuth, and your assistant can post to your connected accounts on **LinkedIn (personal profile or company page), X, Instagram, Facebook Pages, Threads, TikTok, YouTube, Pinterest, Bluesky, Mastodon, Discord, Telegram, Slack and Google Business Profile**. Posts stay drafts until you ask it to schedule or publish them; an Autopilot routine or a repeating post you set up sends on its own ([what each tool can change](plugin/README.md#what-claude-can-change)).
 
@@ -70,7 +70,7 @@ Install **Antwork** from the MCP servers gallery, or [add it in one click](https
 - **Cursor, and Grok Bot through Cursor's catalog:** this repo is also a Cursor plugin (`.cursor-plugin/` and `mcp.json`: the server plus the skills). Until it is listed in the Cursor Marketplace, use the [setup guide](https://antwork.io/automate/cursor?utm_source=github&utm_medium=readme&utm_campaign=antwork_skills), or give Grok Bot the server URL ([guide](https://antwork.io/automate/grok-bot?utm_source=github&utm_medium=readme&utm_campaign=antwork_skills)).
 - **Cline:** open MCP Servers → **Remote Servers**, enter the name `antwork`, the URL `https://api.antwork.io/mcp` and transport **Streamable HTTP**, click **Add Server**, then sign in when your browser opens. Or put this in `cline_mcp_settings.json`: `{"mcpServers": {"antwork": {"type": "streamableHttp", "url": "https://api.antwork.io/mcp"}}}`. Step by step for agents: [llms-install.md](llms-install.md).
 - **Anything else:** point it at the server URL above. [Full MCP docs](https://antwork.io/docs/mcp?utm_source=github&utm_medium=readme&utm_campaign=antwork_skills).
-- **A client that can only start a local command (stdio):** run [`mcp-server/`](mcp-server), a small bridge to the same hosted server. It needs Node.js and an Antwork API key (Settings > Developer) in `ANTWORK_API_KEY`.
+- **A client that can only start a local command (stdio):** run [`mcp-server/`](mcp-server), a small bridge to the same hosted server. It needs Node.js and an Antwork API key (Settings > Developer) in `ANTWORK_API_KEY`. Its [Glama listing](https://glama.ai/mcp/servers/polynode-co/antwork-skills) shows the tools and the server's score.
 
 ### What your assistant can do
 
