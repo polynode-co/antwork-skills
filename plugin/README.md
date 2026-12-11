@@ -25,13 +25,11 @@ You don't have to type a command: describe what you want ("plan next week", "how
 | `/antwork voice [account]` | Read an account's voice from its real posts, or capture one from samples. |
 | `/antwork calendar <theme>` | Plan a content calendar around what's already scheduled, then schedule the batch. |
 | `/antwork repurpose <source>` | Turn one piece (a blog post, newsletter, transcript) into a native version per platform. |
-| `/antwork clip <video>` | Cut one long video into captioned vertical clips on your machine, each drafted for YouTube Shorts, TikTok, Instagram Reels and Facebook. Needs Claude working on your computer (Claude Code or Cowork). |
 | `/antwork campaign <goal>` | Sequence a multi-post campaign or launch week. |
 | `/antwork ideas [topic]` | Hooks and angles grounded in what already performed for the account. |
 | `/antwork viral <niche or @creator>` | Study what went viral in a niche or for a creator, name the patterns, and write variations in your voice. |
 | `/antwork analytics [range]` | Pull performance and engagement and write a report with what to do next. |
 | `/antwork audit` | A full social-presence audit with a 0–100 Social Health Score. |
-| `/antwork ship` | Turn the current repo's commits, merged PRs or a release into build-in-public posts. Needs Claude working on your computer. |
 
 ## What Claude can change
 
@@ -60,11 +58,8 @@ Where subagents are available (Claude Code, Cowork), `/antwork audit` runs five 
 
 The plugin is skills, five audit agents and one MCP server entry. It has no hooks, no scripts that start on their own, no bundled programs, and it adds no software.
 
-- **One MCP server, Antwork's own.** Claude signs in to it with OAuth; the plugin holds no API key or token. What goes through it is what Claude sends when you use it: the text, media and times of the posts it drafts, schedules or publishes, comment replies, workspace and routine settings, and reads of your workspaces, connected accounts, posts, comments and their metrics. In Claude Code, each request also carries the header `X-Antwork-Install: antwork-skills`, which tells Antwork the connection came from this plugin rather than one added by hand. Antwork records it as the install source in its own product analytics and uses it for nothing else. What Antwork stores, and for how long, is in its privacy policy.
-- **Local work a skill asks Claude to do**, only where Claude works on your computer. It shows in your session and follows your permission settings, like anything else Claude runs there:
-  - `/antwork ship` reads the current repo's git history (commits, tags and change sizes) and, when a GitHub connector or the GitHub client is at hand, its merged pull requests and releases. It writes nothing to the repo.
-  - `/antwork clip` cuts and captions the video on your machine with the ffmpeg you already have. It transcribes with a local speech-to-text model (a Whisper build) if you have one. The skill adds no software: if a tool is missing it tells you and stops, or goes on without captions. It works on a video file you already have and fetches none. The full video stays on your machine, with no cloud transcription; only the clips you approve are uploaded, to Antwork.
-  - Attaching a local file to a post (a clip, a screenshot) is one HTTP PUT of that file to the one-time upload address that the connector's `add_media` tool returns, on Antwork's own server.
+- **One MCP server, Antwork's own.** Claude signs in to it with OAuth; the plugin holds no API key or token. What goes through it is what Claude sends when you use it: the text, media and times of the posts it drafts, schedules or publishes, comment replies, workspace and routine settings, and reads of your workspaces, connected accounts, posts, comments and their metrics. The plugin adds no header and no identifier of its own to those requests. What Antwork stores, and for how long, is in its privacy policy.
+- **No programs on your computer.** No skill asks Claude to run a program, read your files or add software. The one local step is attaching a file you hand Claude to a post (an image, a video): where Claude works on your computer, that is one upload of that file to the one-time upload address that the connector's `add_media` tool returns, on Antwork's own server.
 - **Nothing else.** The skills send no data to any other service.
 
 ## Help

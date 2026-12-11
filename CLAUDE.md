@@ -17,12 +17,23 @@ suite (the only build copies files, below) — correctness means the instruction
   plugin lists them in `plugin/.claude-plugin/plugin.json` `agents`, which replaces the default `agents/` scan;
   add or rename an agent there too.
 - `plugin/` — the Claude plugin, the folder the Claude Directory reads (plugin path `plugin`). Its
-  `.claude-plugin/plugin.json` and `README.md` are edited there. Its `skills/`, `.mcp.json` and `LICENSE`
-  are copies made by `./build-plugin.sh`: **after any change to `skills/` or `.mcp.json`, run it and
-  commit `plugin/`**; CI (`build-plugin.sh --check`) fails while it is stale. Never edit `plugin/skills/`.
+  `.claude-plugin/plugin.json` and `README.md` are edited there. Its `skills/`, `.mcp.json`, `LICENSE`
+  and `.claude-plugin/icon.png` are written by `./build-plugin.sh` (the work is in `build-plugin.mjs`):
+  **after any change to `skills/`, `.mcp.json` or `assets/icon.png`, run it and commit `plugin/`**; CI
+  (`build-plugin.sh --check`) fails while it is stale. Never edit `plugin/skills/`.
+  Since 1.8.0 the plugin is slimmer than the repo, because the Directory's policy check held 1.7.5 with
+  "Needs a person's approval": it leaves out `antwork-clip` and `antwork-ship` (they run ffmpeg, a
+  transcriber and git on the user's machine; `LOCAL_SKILLS` in `build-plugin.mjs`), its router has no
+  row for them, and its `.mcp.json` is only `type` and `url`, without the `X-Antwork-Install` header.
+  Nothing in `plugin/` may name those two skills, and a new skill that runs a program goes on that list.
+  The build also fails on plugin text the Directory refuses (`pluginTextProblems`, ported from
+  polynode-co/meerko): variables (also `{{…}}`, so templates use `[…]`), shell and package manager
+  commands, settings and agent file names, hook names, command-line options, bare web addresses and
+  links that aren't a plain `[text](target)`.
   It is a separate folder because the Directory refuses repo files in a plugin (this `CLAUDE.md`, scripts,
-  other clients' manifests), so nothing but what the plugin loads goes in it. Keep images (the Directory refuses ones it
-  cannot check; it refused 1.7.0 for the icon), image file names and
+  other clients' manifests), so nothing but what the plugin loads goes in it. Its one image is the listing
+  icon (the Directory refused 1.7.0 with "Images or fonts that can't be checked", so `assets/icon.png`
+  holds only the PNG's IHDR, IDAT and IEND chunks; keep it that way). Keep other images and
   `curl … | sh` out of `plugin/`, and `$`-variables out of its agents, which the Directory scan flags.
 - `.claude-plugin/marketplace.json` — the self-hosted marketplace; it lists `./plugin`.
 - `install.sh` / `uninstall.sh` — non-plugin install path.
