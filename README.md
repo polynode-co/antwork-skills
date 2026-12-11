@@ -98,7 +98,7 @@ This repo also adds [Agent Skills](https://docs.claude.com/en/docs/agents-and-to
 | `/antwork viral <niche or @creator>` | [`antwork-viral`](skills/antwork-viral/SKILL.md) | Study what went viral in a niche or for a creator, name the patterns, write variations in your voice. |
 | `/antwork analytics [range]` | [`antwork-analytics`](skills/antwork-analytics/SKILL.md) | Pull performance + engagement and synthesize a report. |
 | `/antwork audit` | [`antwork-audit`](skills/antwork-audit/SKILL.md) | Full social-presence audit with 5 parallel agents + a 0-100 Social Health Score. |
-| `/antwork ship [--since …] [--release <tag>]` | [`antwork-ship`](skills/antwork-ship/SKILL.md) | Turn the current repo's commits, merged PRs or a release into build-in-public posts, per account, in each account's voice. |
+| `/antwork ship [since when, or a release]` | [`antwork-ship`](skills/antwork-ship/SKILL.md) | Turn the current repo's commits, merged PRs or a release into build-in-public posts, per account, in each account's voice. |
 
 You don't have to type the command — describe the intent ("plan next week", "how did last month do?") and the [router](skills/antwork/SKILL.md) picks the skill. A single post, connecting an account and media need no skill: the connector's own instructions cover them.
 
@@ -167,7 +167,7 @@ It is one skill named `antwork`: the router, with every other skill and audit di
 
 ## What the plugin runs and sends
 
-The plugin is the [`plugin/`](plugin) folder: the skills, five audit agents and one MCP server entry. It has no hooks, no scripts that start on their own, no bundled programs and no package installs. Its [README](plugin/README.md) lists everything it runs and sends: the one server (`https://api.antwork.io/mcp`, with an `X-Antwork-Install` header naming this plugin), the read-only git commands in `/antwork ship`, the local ffmpeg and transcriber steps in `/antwork clip`, and uploads to `api.antwork.io` only.
+The plugin is the [`plugin/`](plugin) folder: the skills, five audit agents and one MCP server entry. It has no hooks, no scripts that start on their own, no bundled programs and no package installs. Its [README](plugin/README.md) lists everything it runs and sends: the one server (`https://api.antwork.io/mcp`, with an `X-Antwork-Install` header naming this plugin), the read-only reads of git history in `/antwork ship`, the local ffmpeg and transcriber steps in `/antwork clip`, and uploads to `api.antwork.io` only.
 
 ## Repository layout
 
