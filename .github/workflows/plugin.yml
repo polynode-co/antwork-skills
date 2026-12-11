@@ -1,8 +1,9 @@
 name: plugin folder
 
 # plugin/ is what the Claude Directory reads and the marketplace installs. Its
-# skills/, .mcp.json and LICENSE are copies made by build-plugin.sh, so
-# fail any change that edits the sources without refreshing the copies.
+# skills/, .mcp.json, LICENSE and icon are written by build-plugin.sh, so
+# fail any change that edits the sources without refreshing the copies, or
+# that puts text in plugin/ which the Directory refuses.
 
 on:
   pull_request:

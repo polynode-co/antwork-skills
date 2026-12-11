@@ -131,7 +131,7 @@ This repo is also a Claude Code **plugin marketplace**. Installing the plugin wi
 /plugin install antwork@antwork
 ```
 
-That's it — the [`antwork` MCP server](plugin/.mcp.json) connects automatically (complete the OAuth prompt), and the router, 10 skills, and 5 audit agents load. Why the plugin over loose skills: the skills are useless until Antwork's MCP is connected, and the plugin ships that config bundled, so there's no separate connector setup.
+That's it — the [`antwork` MCP server](plugin/.mcp.json) connects automatically (complete the OAuth prompt), and the router, 8 skills, and 5 audit agents load. The plugin leaves out `/antwork clip` and `/antwork ship`, the two skills that run programs on your machine (ffmpeg, a local transcriber, git), because the Claude Directory holds such a plugin for review; add those two with the skills CLI or the script install below. Why the plugin over loose skills: the skills are useless until Antwork's MCP is connected, and the plugin ships that config bundled, so there's no separate connector setup.
 
 #### Script install (no plugin)
 
@@ -167,7 +167,7 @@ It is one skill named `antwork`: the router, with every other skill and audit di
 
 ## What the plugin runs and sends
 
-The plugin is the [`plugin/`](plugin) folder: the skills, five audit agents and one MCP server entry. It has no hooks, no scripts that start on their own, no bundled programs and no package installs. Its [README](plugin/README.md) lists everything it runs and sends: the one server (`https://api.antwork.io/mcp`, with an `X-Antwork-Install` header naming this plugin), the read-only reads of git history in `/antwork ship`, the local ffmpeg and transcriber steps in `/antwork clip`, and uploads to `api.antwork.io` only.
+The plugin is the [`plugin/`](plugin) folder: the skills, five audit agents and one MCP server entry. It has no hooks, no scripts that start on their own, no bundled programs and no package installs. Its [README](plugin/README.md) lists everything it runs and sends: the one server (`https://api.antwork.io/mcp`, with no fixed header) and uploads to `api.antwork.io` only. It carries no skill that runs a program on your machine: `/antwork ship` (read-only reads of git history) and `/antwork clip` (local ffmpeg and transcriber steps) come with the other installs, not with the plugin.
 
 ## Repository layout
 

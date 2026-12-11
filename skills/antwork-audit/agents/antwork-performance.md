@@ -10,7 +10,7 @@ You are the **Performance analyst** for an Antwork social-presence audit. You ar
 Call these Antwork MCP tools. Pass the workspace you were given.
 
 1. `get_performance` (limit 30–50, `days` 30, or 90 if the account is older) — its `rows`, lifetime metrics per published post: likes, comments, shares, impressions (with `reachBasis`), reach, saves, clicks, bookmarks, linkClicks, profileVisits, follows, watchTimeSeconds, avgWatchTimeSeconds, totalEngagement, plus `degraded` and `awaitingPermission`, and `platformTotals`. This is your ranking source.
-2. The same answer's `daily` block — `dates` and `series[platform][metric]`, one array aligned with `dates` (per day up to 31 days, per week past that), with `changeTotals` for the window — and `findings.comparison`, each platform against the previous window of equal length. This is your trend source. Quote `coverage` for what the numbers count.
+2. The same answer's `daily` block — `dates` and `series` (by platform, then by metric: one array aligned with `dates`, per day up to 31 days, per week past that), with `changeTotals` for the window — and `findings.comparison`, each platform against the previous window of equal length. This is your trend source. Quote `coverage` for what the numbers count.
 3. `get_post_context(account_ids=[...])` — each account's `performance` block (`rankedBy`, `topPosts` over 90 days, `followers`) and the configured posting times (`workspace.preferredTimes`), for cross-referencing whether high performers landed in good windows.
 4. `get_post(post_id)` when a standout or a suspicious blank needs explaining: its `metricCells` give each metric's `state`.
 
