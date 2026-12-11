@@ -4,8 +4,8 @@ A skill library that routes `/antwork <command>` to specialized skills, each enc
 correct sequence of Antwork MCP tool calls. Distributed as a Claude plugin (`plugin/`, bundled
 `.mcp.json` → `api.antwork.io/mcp`), listed in the Claude Directory from that folder, or via `install.sh`.
 
-This repo is **prompt content, not code**. There are no dependencies and no test
-suite (the only build copies files, below) — correctness means the instructions are accurate about Antwork's MCP tools.
+This repo is **prompt content, not code**, with one exception: `mcp-server/` (below). The skills have no
+dependencies and no test suite (the only build copies files, below) — correctness means the instructions are accurate about Antwork's MCP tools.
 
 ## Layout
 
@@ -41,6 +41,14 @@ suite (the only build copies files, below) — correctness means the instruction
   agent becomes a file under `references/`). `.github/workflows/claude-ai-skill.yml` reruns it on
   every push to `main` that touches `skills/` or `claude-ai/` and replaces the asset on the
   `claude-ai-skill` release, whose URL antwork.io links to. Never rename that release or asset.
+- `mcp-server/` — a stdio bridge to the hosted server (`index.mjs`, no dependencies), for clients that only start
+  a local command and for Glama, whose listing (`glama.ai/mcp/servers/polynode-co/antwork-skills`, claimed through
+  `glama.json` at the root) builds it in Docker and lists its tools with no credentials. With `ANTWORK_API_KEY` it
+  forwards every request to `api.antwork.io/mcp`; without one it lists the tools from `tools.json` and refuses calls.
+  `tools.json` is a copy of the served `tools/list`: **when the server's tools change, rerun
+  `mcp-server/refresh-tools.mjs`** (needs an API key), never edit it by hand. Its tests (`node --test
+  mcp-server/index.test.mjs`) run in CI (`mcp-server.yml`). Not part of the plugin: nothing under `plugin/` refers to it,
+  and a change here needs no plugin version.
 - `README.md` — the command table. **It must stay in sync with `skills/`.**
 
 ## Changing a skill

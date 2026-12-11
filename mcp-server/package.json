@@ -1,0 +1,30 @@
+{
+  "name": "antwork-mcp-stdio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Antwork's hosted MCP server over stdio, for clients that only start a local command. Needs an Antwork API key to call tools.",
+  "type": "module",
+  "bin": {
+    "antwork-mcp-stdio": "index.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "tools.json",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node --test index.test.mjs",
+    "refresh-tools": "node refresh-tools.mjs"
+  },
+  "license": "MIT",
+  "homepage": "https://antwork.io",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/polynode-co/antwork-skills.git",
+    "directory": "mcp-server"
+  }
+}

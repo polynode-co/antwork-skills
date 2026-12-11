@@ -70,6 +70,7 @@ Install **Antwork** from the MCP servers gallery, or [add it in one click](https
 - **Cursor, and Grok Bot through Cursor's catalog:** this repo is also a Cursor plugin (`.cursor-plugin/` and `mcp.json`: the server plus the skills). Until it is listed in the Cursor Marketplace, use the [setup guide](https://antwork.io/automate/cursor?utm_source=github&utm_medium=readme&utm_campaign=antwork_skills), or give Grok Bot the server URL ([guide](https://antwork.io/automate/grok-bot?utm_source=github&utm_medium=readme&utm_campaign=antwork_skills)).
 - **Cline:** open MCP Servers → **Remote Servers**, enter the name `antwork`, the URL `https://api.antwork.io/mcp` and transport **Streamable HTTP**, click **Add Server**, then sign in when your browser opens. Or put this in `cline_mcp_settings.json`: `{"mcpServers": {"antwork": {"type": "streamableHttp", "url": "https://api.antwork.io/mcp"}}}`. Step by step for agents: [llms-install.md](llms-install.md).
 - **Anything else:** point it at the server URL above. [Full MCP docs](https://antwork.io/docs/mcp?utm_source=github&utm_medium=readme&utm_campaign=antwork_skills).
+- **A client that can only start a local command (stdio):** run [`mcp-server/`](mcp-server), a small bridge to the same hosted server. It needs Node.js and an Antwork API key (Settings > Developer) in `ANTWORK_API_KEY`.
 
 ### What your assistant can do
 
@@ -193,6 +194,8 @@ antwork-skills/
 ├── clawhub/                  # self-contained OpenClaw skill (ClawHub listing coming soon)
 ├── install.sh / uninstall.sh # script-install fallback
 ├── llms-install.md           # how an agent (Cline) adds the server
+├── mcp-server/               # stdio bridge to the hosted server, for clients that only run a local command
+├── glama.json                # names who maintains the Glama listing
 ├── docs/                     # directory submission answers
 ├── assets/                   # icons
 └── README.md / LICENSE
