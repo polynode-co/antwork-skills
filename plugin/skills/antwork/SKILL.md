@@ -22,9 +22,9 @@ These skills cover the **multi-step workflows** the server can't spell out on it
 | `/antwork voice [account]` | `antwork-voice` | Read an account's voice from its real posts, or capture one from samples for an account with no history. |
 | `/antwork analytics [range]` | `antwork-analytics` | Pull performance + engagement and synthesize a report. |
 | `/antwork audit` | `antwork-audit` | Full social-presence audit across 5 dimensions + a 0-100 Social Health Score. |
-| `/antwork ship [--since …] [--release <tag>]` | `antwork-ship` | Turn the current repo's recent commits, merged PRs or a release into build-in-public posts. |
+| `/antwork ship [since when, or a release]` | `antwork-ship` | Turn the current repo's recent commits, merged PRs or a release into build-in-public posts. |
 
-Where these skills aren't installed one by one (the claude.ai package), each one's instructions are in `references/<skill-name>.md` next to this file: read that file and follow it as the skill.
+Where these skills come as one package instead of one by one (the single-skill package for Claude chat), each one's instructions are a file named after the skill in the `references` folder next to this file: read that file and follow it as the skill.
 
 If the user just describes intent ("plan next week", "how did last month do?"), route to the matching skill — they don't have to type the command.
 
@@ -32,7 +32,7 @@ If the user just describes intent ("plan next week", "how did last month do?"), 
 
 - **One post** ("post this to LinkedIn", "schedule a tweet for Tuesday"): `get_post_context` for the account, then `create_post`, then `schedule_post` or `publish_post`. One idea on several accounts: `create_post(posts=[{account_id, text}, ...])`, one entry per account, then `schedule_post(post_ids=[...])` or `publish_post(post_ids=[...])` with the `postIds` it returns.
 - **Setup and connections** ("connect my X", "my account is disconnected"): `get_connection_urls`. Timezone, posting times and brand identity: `update_workspace`.
-- **Media**: one tool, `add_media`, with `attach_to_post_ids` for every target post: `file` for a file attached in ChatGPT, `url` for a public link, `media_urls` / `media_ids` for library items, or `upload={}` when you can run code with the file (then one `curl -X PUT --data-binary` to the returned `uploadUrl`). `attach_media` only sets a post's exact list (reorder, remove, clear). Otherwise give the user the post's `mediaUrl`, which opens it in the Antwork composer with the media picker open. Post results also carry `editUrl` (the post in the composer) and `settingsUrl` (its platform settings, e.g. the TikTok audience, which only the user can choose).
+- **Media**: one tool, `add_media`, with `attach_to_post_ids` for every target post: `file` for a file attached in ChatGPT, `url` for a public link, `media_urls` / `media_ids` for library items, or `upload={}` when you can run code with the file (then send the file to the returned `uploadUrl` in one HTTP PUT request, its bytes as the body). `attach_media` only sets a post's exact list (reorder, remove, clear). Otherwise give the user the post's `mediaUrl`, which opens it in the Antwork composer with the media picker open. Post results also carry `editUrl` (the post in the composer) and `settingsUrl` (its platform settings, e.g. the TikTok audience, which only the user can choose).
 - **Engagement**: `publish_post(post_id)` on a failed post retries it once the failure's cause is fixed, `fetch_platform_posts` for what is live.
 
 ## Routing logic

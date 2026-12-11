@@ -1,54 +1,46 @@
 ---
 name: antwork-clip
-description: Use when the user wants to turn one long video (an episode, stream, podcast, webinar or their own footage) into several short vertical clips with burned-in captions and post each one to YouTube Shorts, TikTok, Instagram Reels and Facebook through Antwork. Trigger on "/antwork clip", "clip this video", "cut this into Shorts", "make Reels/TikToks from this episode", "find the best moments in this stream", "turn my podcast into shorts", or a long video file plus a request to post pieces of it. Runs locally with ffmpeg and, if installed, a local Whisper transcriber; plans the clips for approval before cutting, then drafts one post per clip with a version per network.
+description: Use when the user wants to turn one long video (an episode, stream, podcast, webinar or their own footage) into several short vertical clips with burned-in captions and post each one to YouTube Shorts, TikTok, Instagram Reels and Facebook through Antwork. Trigger on "/antwork clip", "clip this video", "cut this into Shorts", "make Reels/TikToks from this episode", "find the best moments in this stream", "turn my podcast into shorts", or a long video file plus a request to post pieces of it. Cuts on the user's machine with the video tools already installed there (ffmpeg and, if present, a local Whisper transcriber); plans the clips for approval before cutting, then drafts one post per clip with a version per network.
 ---
 
 # Clip: one long video into captioned vertical Shorts
 
 The cutting runs on the user's machine. The judgment is the job: finding the few moments that stand on their own and grab in the first two seconds, then writing each network's copy in that account's voice. Run the steps in order and stop where they say stop.
 
-This needs a shell with the video file in reach (Claude Code, Codex, Cursor). Without one (claude.ai, ChatGPT), say this workflow needs a local coding agent; the user can still cut clips themselves and add each one at a draft's `mediaUrl`.
+This needs an agent that works on the user's computer with the video file in reach (Claude Code, Cowork, Codex, Cursor). In a chat without that, say this workflow needs a local coding agent; the user can still cut clips themselves and add each one at a draft's `mediaUrl`.
 
 ## Arguments
 
-`/antwork clip <file or URL> [--clips N] [--length 15-60] [--accounts youtube,tiktok,...]`
+`/antwork clip <video file>`, and the user may add, in plain words:
 
-- **No `--clips`:** propose 3 to 5, fewer if the video doesn't have them.
-- **`--length`:** the range in seconds. Default 15 to 60.
-- **`--accounts`:** limit the networks. Without it, the connected YouTube, TikTok, Instagram and Facebook accounts, confirmed in step 6.
+- **How many clips.** Not said: propose 3 to 5, fewer if the video doesn't have them.
+- **How long.** A range in seconds. Not said: 15 to 60.
+- **Which networks.** Not said: the connected YouTube, TikTok, Instagram and Facebook accounts, confirmed in step 6.
 
 ## 1. Check the tools
 
-Run these once and tell the user what you found:
+Check once which of these the machine already has, and tell the user what you found:
 
-- **ffmpeg (required):** `ffmpeg -version`. Missing: ask the user to install it (`brew install ffmpeg`, `sudo apt install ffmpeg`, `winget install ffmpeg`) and stop.
-- **Caption burning:** `ffmpeg -hide_banner -filters | grep -w subtitles`. No match means this ffmpeg was built without libass, as Homebrew's default `ffmpeg` is. On macOS, `brew install ffmpeg-full` adds one beside it (keg-only: call it as `"$(brew --prefix ffmpeg-full)/bin/ffmpeg"`). Otherwise offer to cut without captions.
-- **A local transcriber (optional), whichever is installed:**
-  - whisper.cpp: `command -v whisper-cli` (Homebrew `whisper-cpp`). Needs a model file such as `ggml-small.bin`.
-  - faster-whisper: `python3 -c "import faster_whisper"`.
-  - openai-whisper: `command -v whisper`.
-  - Another local Whisper build is fine if it gives word timestamps.
+- **ffmpeg, with its companion ffprobe (required).** Missing: ask the user to add it with their system's package manager, and stop. This skill adds no software itself.
+- **Caption burning.** ffmpeg needs its subtitles filter, which comes with builds that include libass; some default builds leave it out. Without it, tell the user and offer to cut without captions.
+- **A local transcriber (optional), whichever is present:** whisper.cpp (with one of its model files), faster-whisper, openai-whisper, or another local Whisper build that gives word timestamps.
 
-  None installed: offer to install one (`brew install whisper-cpp`, `pip install faster-whisper` or `pip install openai-whisper`), or to go on without captions, with the user naming the moments by timestamp. A model's first run downloads its weights; ask before a large download.
+  None present: go on without captions, with the user naming the moments by timestamp, or wait while the user adds a transcriber themselves. A model's first run can fetch large weights; ask before starting one.
 
-**The video never leaves the machine** until the user's own finished clips go to Antwork in step 7. No cloud transcription, no upload to any other service.
+**The video never leaves the machine** until the user's own finished clips go to Antwork in step 7. No cloud transcription, and nothing sent to any other service.
 
 ## 2. Get the source
 
 - **A local file:** use it in place; never modify it.
-- **A URL:** only video the user owns or has the rights to repost. If `yt-dlp` is installed, `yt-dlp -f "bv*+ba/b" --merge-output-format mp4 -o source.mp4 <url>`; say once that the rights are the user's responsibility. Without yt-dlp, ask for the file.
+- **A link instead of a file:** this skill works on a file the user already has. Ask for the file. Clip only video the user owns or has the rights to repost; the rights are the user's responsibility.
 
-Work in `./antwork-clips/<source name>/` and tell the user the path. Read the source once: `ffprobe -v error -show_entries stream=codec_type,width,height,r_frame_rate:format=duration -of compact <source>`.
+Work in a folder named `antwork-clips` under the current folder, with one subfolder per source, and tell the user the path. Read the source once with ffprobe: duration, width, height, frame rate, and whether it has an audio stream.
 
 ## 3. Transcribe, with word timestamps
 
-Extract the audio: `ffmpeg -i <source> -vn -ac 1 -ar 16000 -c:a pcm_s16le audio.wav`. Then, with the tool you found, keeping the video's spoken language:
+Extract the audio with ffmpeg as mono 16 kHz 16-bit PCM WAV, the format the Whisper family expects. Transcribe it with the transcriber you found, in the video's spoken language, asking for **word-level timestamps** and JSON output (each of the three tools has a setting for both).
 
-- **whisper.cpp:** `whisper-cli -m <model.bin> -f audio.wav -ml 1 -sow -oj -of words` (one word per segment; `offsets` in milliseconds).
-- **faster-whisper:** `WhisperModel("small", compute_type="int8").transcribe("audio.wav", word_timestamps=True, vad_filter=True)`, then each segment's `words`.
-- **openai-whisper:** `whisper audio.wav --model small --word_timestamps True --output_format json --output_dir .`, then `segments[].words`.
-
-Normalize to one file, `words.json`: `[{"start": 12.34, "end": 12.61, "word": "Nobody"}, ...]` in seconds of the source. Read the transcript as sentences (join words, break on punctuation) with their start times.
+Normalize the result to one JSON file of words, a flat list in which each entry has `start` and `end` in seconds of the source and the `word` itself. Read the transcript as sentences (join words, break on punctuation) with their start times.
 
 ## 4. Pick the moments, then stop for approval
 
@@ -58,7 +50,7 @@ Look for moments that work for someone who never saw the rest of the video:
 - **A hook in the first 2 seconds:** start on the strongest line (a claim, a number, a question, a reaction, the punchline's setup), not on "so" or "um" or a greeting. Cut the warm-up.
 - **A payoff at the end:** end on the line that lands, not mid-sentence. Let the last word finish (about 0.3 s after it).
 - **Inside the length range** (default 15 to 60 s; a Short is at most 3 minutes, and nothing here gets close).
-- Snap both ends to word boundaries from `words.json`, with about 0.15 s of air before the first word.
+- Snap both ends to word boundaries from the words file, with about 0.15 s of air before the first word.
 
 Prefer moments with energy (laughter, a strong opinion, a surprise) and spread them across the video rather than taking three from one stretch. Skip anything that looks private: names, addresses, screens with data.
 
@@ -71,65 +63,32 @@ Framing is where the 9:16 crop sits (step 5): centre by default. Say which netwo
 
 ## 5. Cut each clip to 9:16
 
-**Framing.** Pull a frame from the middle of each approved clip, `ffmpeg -ss <mid> -i <source> -frames:v 1 -vf scale=640:-2 frame-01.jpg`, and look at it. Default is a centre crop; if the speaker or the action is off-centre, move the crop (`X` below, 0 = left edge, 0.5 = centre, 1 = right edge) and say so. The user can choose instead:
+**Framing.** Pull one still frame from the middle of each approved clip and look at it. Default is a centre crop; if the speaker or the action is off-centre, move the crop sideways toward them and say so. The user can choose instead:
 
 - **crop** (default): fills the phone, cuts the sides. Right for one speaker or one subject.
 - **pad**: the whole frame on black bars, only when the user asks for it (two people far apart, a screen recording). Never a blurred copy of the video behind it: a landscape video shrunk onto a vertical frame reads as a repost.
 - An already vertical source just scales to 1080x1920.
 
-**Captions.** For each clip, write `clip-NN.ass` from `words.json`, times relative to the clip's start, 2 to 4 words per line, above the bottom of the frame where the apps put their own buttons and caption:
+**Captions.** For each clip, write one subtitle file in the ASS format from the words file:
 
-```python
-import json, sys
-words = json.load(open("words.json"))
-start, end, out = float(sys.argv[1]), float(sys.argv[2]), sys.argv[3]
-def ts(t):
-    t = max(t, 0); return f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}"
-head = """[Script Info]
-ScriptType: v4.00+
-PlayResX: 1080
-PlayResY: 1920
-WrapStyle: 2
+- Times relative to the clip's start. Only the words inside the clip.
+- Script resolution 1080 by 1920, so sizes and margins are in output pixels.
+- One style: Arial, bold, size 84, white text with a 6-pixel black outline and no shadow, bottom-centre aligned, side margins 90 and a vertical margin of 620, which keeps the captions above the bottom of the frame where the apps put their own buttons and caption.
+- 2 to 4 words per line. Start a new line after 4 words, after about 18 characters, or after a word that ends in a full stop, question mark, exclamation mark or comma.
+- Each line shows from its first word until the next line starts, and no longer than half a second after its own last word or past the clip's end.
+- Replace any brace characters in the words with parentheses; ASS reads braces as formatting.
 
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Cap,Arial,84,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,6,0,2,90,90,620,1
+Check a line or two against the audio; fix misheard names by hand in the subtitle file.
 
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-"""
-inside = [w for w in words if w["end"] > start and w["start"] < end]
-lines, chunk = [], []
-for w in inside:
-    chunk.append(w)
-    text = " ".join(x["word"].strip() for x in chunk)
-    if len(chunk) >= 4 or len(text) > 18 or w["word"].strip()[-1:] in ".?!,":
-        lines.append(chunk); chunk = []
-if chunk:
-    lines.append(chunk)
-with open(out, "w") as f:
-    f.write(head)
-    for i, c in enumerate(lines):
-        a = c[0]["start"] - start
-        b = lines[i + 1][0]["start"] - start if i + 1 < len(lines) else c[-1]["end"] - start
-        b = min(b, c[-1]["end"] - start + 0.5, end - start)
-        text = " ".join(x["word"].strip() for x in c).replace("{", "(").replace("}", ")")
-        f.write(f"Dialogue: 0,{ts(a)},{ts(b)},Cap,,0,0,0,,{text}\n")
-```
+**Render** each clip with ffmpeg, re-encoding so the cut is frame-accurate:
 
-Run it as `python3 captions.py <start> <end> clip-01.ass`. Check a line or two against the audio; fix misheard names by hand in the `.ass` file.
+- Picture: scale the source to cover 1080x1920 and crop to exactly that (for pad, scale to fit inside it and pad with black), square pixels, then burn the clip's subtitle file in with the subtitles filter. Without captions, leave that filter out.
+- Video: H.264, 4:2:0 pixel format, a constant quality around CRF 20.
+- Audio: AAC at 160 kbps, 48 kHz, loudness normalized to about -14 LUFS.
+- Container: MP4 with the fast-start flag, so it plays while loading.
+- Name the outputs by clip number, in the work folder.
 
-**Render** (crop shown; for pad, replace the first two filters with `scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black`; without captions, drop `subtitles=...`):
-
-```sh
-ffmpeg -hide_banner -y -ss <start> -t <length> -i <source> \
-  -vf "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920:(iw-1080)*X:(ih-1920)/2,setsar=1,subtitles=clip-01.ass" \
-  -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p \
-  -c:a aac -b:a 160k -ar 48000 -af loudnorm=I=-14:TP=-1.5:LRA=11 \
-  -movflags +faststart clip-01.mp4
-```
-
-Check each output: `ffprobe -v error -show_entries stream=codec_name,width,height:format=duration -of compact clip-01.mp4` must say h264 and aac, 1080x1920, and the planned length. A source under 1080p will look soft once cropped; say so rather than hiding it. Show the user one frame of the first finished clip (captions and framing) before rendering the rest.
+Check each output with ffprobe: it must say H.264 and AAC, 1080x1920, and the planned length. A source under 1080p will look soft once cropped; say so rather than hiding it. Show the user one frame of the first finished clip (captions and framing) before rendering the rest.
 
 ## 6. Accounts and voice
 
@@ -151,7 +110,7 @@ For each approved clip, in order:
 
 1. `create_post(posts=[{account_id, text, hashtags?, platform_options?}, ...])`, one entry per network, each with its own copy. The versions are one post and return `postIds`. A draft for TikTok or YouTube says `mediaRequired` until step 2 runs; that is expected.
 2. `add_media(upload={"mime_type": "video/mp4", "byte_size": <bytes>}, attach_to_post_ids=[<that clip's postIds>])`. One ticket per file, asked for right before its upload: the `uploadUrl` lasts 10 minutes.
-3. `curl -sS -X PUT --data-binary @clip-01.mp4 '<uploadUrl>'`. Its response is the result: `attached`, `notAttached` with reasons, and `publishBlockers`. Anything in `notAttached` or `publishBlockers` goes to the user as is.
+3. Send that clip's file to the `uploadUrl` in one HTTP PUT request, the file's bytes as the request body. The response is the result: `attached`, `notAttached` with reasons, and `publishBlockers`. Anything in `notAttached` or `publishBlockers` goes to the user as is.
 
 Never attach one clip's file to another clip's posts. Nothing is scheduled or live yet.
 

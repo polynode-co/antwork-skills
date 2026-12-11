@@ -65,7 +65,7 @@ There is nothing to type here: the portal reads the listing from `plugin/.claude
 | Name | `antwork` |
 | Display name | Antwork |
 | Description | Plan, draft, schedule and publish across 14 networks from chat: Instagram, TikTok, LinkedIn, YouTube, X, Facebook, Threads, Pinterest, Bluesky, Mastodon, Discord, Telegram, Slack and Google Business Profile. Free plan, OAuth sign-in, no API key. Adds skills for content calendars, repurposing one piece across platforms, cutting a long video into captioned Shorts, campaigns, post ideas, variations on what went viral, build-in-public posts from your commits, brand voice, analytics and audits, plus 5 audit agents. |
-| Version | 1.7.2 |
+| Version | 1.7.3 |
 | Author | Polynode Technologies, S.L. (https://polynode.co) |
 | Icon | set in the Directory listing, not in the plugin: the 512×512 Antwork logo is `assets/icon.png` at the repo root |
 | Homepage | https://antwork.io |
@@ -84,7 +84,7 @@ The author is the company, Polynode Technologies, S.L., as on the Meerko bundle 
 | Question | Answer |
 |---|---|
 | Does the plugin read or store personal data? | **Reads, through its connector; stores none itself.** It works only through the Antwork connector (`https://api.antwork.io/mcp`): your workspaces, connected social accounts, posts, media and their metrics. The plugin's files store nothing. Antwork stores the posts, media and account connections, as its [privacy policy](https://antwork.io/privacy) describes. |
-| Does it send data to services other than its declared connectors? | **No.** Everything goes to `api.antwork.io`, including file uploads (a one-time upload address that `add_media` returns). Two skills fetch, and neither sends any of your data out: `/antwork clip` downloads a video with `yt-dlp` only when you give it a link, and a local transcriber downloads its model weights on first run, after asking. Transcription runs on your machine. |
+| Does it send data to services other than its declared connectors? | **No.** Everything goes to `api.antwork.io`, including file uploads (a one-time upload address that `add_media` returns). No skill fetches a video or adds software (since 1.7.3 `/antwork clip` works only on a file you already have). A local transcriber you have may fetch its own model weights on first run, and the skill asks before starting one. Transcription runs on your machine. |
 | How long does it keep data? | **The plugin keeps nothing.** `/antwork clip` writes its working files (clips, captions) to `./antwork-clips/` on your machine, and you delete them. Antwork keeps account data while the account exists. After you delete the account, it deletes your data within 30 days, and backups clear within 14 weeks ([privacy policy](https://antwork.io/privacy), section 8). |
 | Is it intended for people under 18? | **No.** |
 

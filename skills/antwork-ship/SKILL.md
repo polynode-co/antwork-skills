@@ -9,23 +9,22 @@ The writing is the easy part. The judgment is the job: picking the two or three 
 
 ## Arguments
 
-`/antwork ship [--since <date|ref>] [--release <tag>] [--platforms linkedin,x,...] [--repo <path>]`
+`/antwork ship`, and the user may add, in plain words:
 
-- **No range given:** everything since the most recent tag (`git describe --tags --abbrev=0`). If the repo has no tags, the last 7 days.
-- **`--release <tag>`:** that release only: the tag's notes, plus the commits between the previous tag and it.
-- **`--since`:** a date (`2026-10-01`), a ref (`v1.4.0`, a SHA) or a span (`14 days`).
-- **`--platforms`:** limit the accounts. Without it, every connected account, confirmed in step 4.
-- **`--repo`:** a path other than the current directory.
+- **A starting point:** a date (2026-10-01), a tag or commit (v1.4.0, a SHA) or a span (14 days). Not said: everything since the repo's most recent tag, or the last 7 days if it has no tags.
+- **A release:** one tag, for that release only: the tag's notes, plus the commits between the previous tag and it.
+- **Which platforms:** limits the accounts. Not said: every connected account, confirmed in step 4.
+- **Another repo:** a folder other than the current one.
 
 ## 1. Read what happened (read-only)
 
-From inside the repo, collect the window:
+From inside the repo, collect the window with the repo's own git history. Read only; change nothing in the repo:
 
-- `git log --no-merges --format='%h%x09%ad%x09%s%n%b' --date=short <range>` for the commits.
-- If `gh` is available and the remote is GitHub: `gh pr list --state merged --search "merged:>=<start date>" --json number,title,body,mergedAt,labels,url` (a merged PR's title and body already say what changed in human words, so they beat raw commits) and `gh release view <tag> --json name,body,url` for a release.
-- `git diff --stat <range>` for the scale of each change, when you need it.
+- **The commits** in the range, without merge commits: short hash, date, subject and body of each.
+- **Merged pull requests and the release**, if the remote is GitHub and a GitHub connector or the GitHub command-line client is at hand: each PR merged since the start date (number, title, body, merge date, labels, link) and, for a release, its name, notes and link. A merged PR's title and body already say what changed in human words, so they beat raw commits.
+- **The size of each change** (files and lines changed over the range), when you need it.
 
-No shell here (claude.ai, ChatGPT)? Ask the user to paste the commit list, PR titles or release notes, or use a GitHub connector if one is connected.
+Can't read the repo from here (a chat with no access to the user's files)? Ask the user to paste the commit list, PR titles or release notes, or use a GitHub connector if one is connected.
 
 **Private repo or unreleased work is a gate.** If the remote is private, say so and ask before turning anything in it into a public post. Some work isn't meant to be public yet.
 
@@ -60,7 +59,7 @@ A changelog is not content. Frame each survivor as one of:
 
 Follow the Antwork drafting protocol exactly:
 
-1. `list_social_accounts` for the connected accounts (re-read only when a result's `connectionsModifiedAt` has moved). If none are connected, call `get_connection_urls` and stop. Confirm which accounts get posts (or use `--platforms`).
+1. `list_social_accounts` for the connected accounts (re-read only when a result's `connectionsModifiedAt` has moved). If none are connected, call `get_connection_urls` and stop. Confirm which accounts get posts (or use the platforms the user named).
 2. Call `get_post_context(account_ids=[...])` once for the chosen accounts. The recent posts it returns **are** each account's voice: its length, tone, emoji and hashtag habits, and whether it writes in first person. Match them. Never impose a house style, and don't assume one account sounds like another.
 3. Write a native version per account. Don't paste one body everywhere: X needs the sharpest line within 280 characters, LinkedIn has room for the lesson (up to 3,000), Threads wants one conversational idea (500). Respect every platform's hard limit.
 4. Create drafts:
@@ -74,7 +73,7 @@ Show the user every draft. Change what they ask to change with `update_post`.
 
 ## 5. Proof, optional
 
-A post lands harder with a receipt: the release page, the PR, a screenshot of the feature. If the user has an image file and you can run code with it, `add_media(upload={}, attach_to_post_ids=[...])`, then one `curl -X PUT --data-binary @<file>` to the returned `uploadUrl`; the reply says which posts it attached to. If you can't, give them the post's `mediaUrl`, which opens it in the Antwork composer with the media picker open. **Show the user each image before attaching:** dashboards and admin pages leak customer names, metrics and config.
+A post lands harder with a receipt: the release page, the PR, a screenshot of the feature. If the user has an image file and you can run code with it, `add_media(upload={}, attach_to_post_ids=[...])`, then send the file to the returned `uploadUrl` in one HTTP PUT request, the file's bytes as the request body; the reply says which posts it attached to. If you can't, give them the post's `mediaUrl`, which opens it in the Antwork composer with the media picker open. **Show the user each image before attaching:** dashboards and admin pages leak customer names, metrics and config.
 
 ## 6. Schedule or publish, only on an explicit yes
 

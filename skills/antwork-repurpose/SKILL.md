@@ -35,7 +35,7 @@ Write a **native variant per platform**. Reusing one body across platforms is th
 
 Honor every hard limit (X 280, Threads 500, Pinterest 800, IG 2200, LinkedIn 3000, TikTok 2200, YouTube 5000, FB 63206) — `schedule_post`/`publish_post` reject anything over. Match each account's recent posts for tone, emoji and hashtag use, and CTA style. Avoid AI tells ("Here's the thing:", "Let me break it down", emoji-heavy openers).
 
-Capture the brief in the campaign brief template if the user wants a record of the repurpose set: `templates/campaign-brief.md` in the `antwork-campaign` skill's folder (in the claude.ai package, `templates/campaign-brief.md`).
+Capture the brief in the campaign brief template if the user wants a record of the repurpose set: `templates/campaign-brief.md` in the `antwork-campaign` skill's folder (in the single-skill package, the same path next to the router).
 
 ## 4. Create as one grouped set
 
