@@ -1,7 +1,7 @@
 ---
 name: antwork
 description: Schedule and publish social media posts to LinkedIn, X, Facebook, Instagram, Threads, TikTok, YouTube, Pinterest, Bluesky, Mastodon, Telegram, Discord, Slack and Google Business Profile through Antwork's MCP server. Use when the user wants to draft a post, schedule one for later, publish now, plan a content calendar, check how posts performed, or connect a social account. Handles the draft-then-publish two-step, per-account voice matching, and per-platform character limits.
-version: 1.0.5
+version: 1.0.6
 metadata:
   openclaw:
     emoji: "🐜"
@@ -92,9 +92,9 @@ Do not pass `platforms`, `platform_texts`, `tags` or `priority`. The server reje
 
 ## 9. Analytics is tabular
 
-`get_performance` and `get_engagement_history` (pass `post_id` for one post) return `{schema, rows, rowCount}` — you render the table or chart. Metrics refresh every 6 hours on their own, so a post published minutes ago has no numbers yet.
+`get_performance` returns data, not charts: a row per published post, a `daily` series per platform, a `followers` series per account and computed `findings` (pass `post_id` for one post's per-day history) — you render the table or chart. Metrics refresh every 6 hours on their own, so a post published minutes ago has no numbers yet.
 
-Beyond likes, comments, shares and impressions, rows carry `reach`, `saves`, `clicks`, `bookmarks`, `linkClicks`, `profileVisits`, `follows` and `watchTimeSeconds` where the platform reports them. A blank cell means not reported, never zero; `awaitingPermission` names fields a platform hasn't released yet (Instagram and Threads while Meta reviews Antwork's insights access). `impressions` means a different quantity per platform (`reachBasis`), so don't add it across platforms. `get_engagement_history` also returns a `followers` table: daily follower counts per account.
+Beyond likes, comments, shares and impressions, rows carry `reach`, `saves`, `clicks`, `bookmarks`, `linkClicks`, `profileVisits`, `follows` and `watchTimeSeconds` where the platform reports them. A blank cell means not reported, never zero; `awaitingPermission` names fields a platform hasn't released yet (Instagram and Threads while Meta reviews Antwork's insights access). `impressions` means a different quantity per platform (`reachBasis`), so don't add it across platforms. The `followers` block of `get_performance` holds follower counts per account over the window.
 
 ## 10. Confirm destructive operations
 

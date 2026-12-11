@@ -65,7 +65,7 @@ There is nothing to type here: the portal reads the listing from `plugin/.claude
 | Name | `antwork` |
 | Display name | Antwork |
 | Description | Plan, draft, schedule and publish across 14 networks from chat: Instagram, TikTok, LinkedIn, YouTube, X, Facebook, Threads, Pinterest, Bluesky, Mastodon, Discord, Telegram, Slack and Google Business Profile. Free plan, OAuth sign-in, no API key. Adds skills for content calendars, repurposing one piece across platforms, cutting a long video into captioned Shorts, campaigns, post ideas, variations on what went viral, build-in-public posts from your commits, brand voice, analytics and audits, plus 5 audit agents. |
-| Version | 1.7.3 |
+| Version | 1.7.4 |
 | Author | Polynode Technologies, S.L. (https://polynode.co) |
 | Icon | set in the Directory listing, not in the plugin: the 512×512 Antwork logo is `assets/icon.png` at the repo root |
 | Homepage | https://antwork.io |
