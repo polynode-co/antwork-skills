@@ -1,0 +1,3012 @@
+{
+  "source": {
+    "server": "https://api.antwork.io/mcp",
+    "serverVersion": "1.0.4",
+    "taken": "2026-12-11",
+    "how": "initialize and tools/list as served by polynode-co/antwork main (7a41878), run in-process with the test harness of agent-service/tests/analytics/test_mcp_sdk.py"
+  },
+  "initialize": {
+    "serverInfo": {
+      "description": "Draft, schedule, and publish social posts for your workspace straight from your AI.",
+      "icons": [
+        {
+          "mimeType": "image/png",
+          "sizes": [
+            "192x192"
+          ],
+          "src": "https://api.antwork.io/icons/icon-192.png"
+        },
+        {
+          "mimeType": "image/png",
+          "sizes": [
+            "512x512"
+          ],
+          "src": "https://api.antwork.io/icons/icon-512.png"
+        }
+      ],
+      "name": "Antwork",
+      "title": "Antwork",
+      "version": "1.0.4",
+      "websiteUrl": "https://antwork.io"
+    },
+    "instructions": "Antwork drafts, schedules and publishes social posts for the user's workspaces. The assistant writes the copy; Antwork does not generate content.\n\nWorkspaces:\n- Tools resolve the workspace on their own when the user has one, or has a default (set_default_workspace, account-wide, any client). `workspace_id` (id or name) overrides it for one call. 'Switch to X' is set_default_workspace.\n- Every workspace-scoped result carries `activeWorkspace {id, name, switchedAt}` and `connectionsModifiedAt`. The account list comes from list_social_accounts (also list_workspaces and set_default_workspace as `workspaceAccounts`); when either stamp is newer than the one seen with that list, the list and any earlier workspace data are stale. `recentWorkspaceSwitch` means the default moved in the last two minutes, possibly from another session; the user hears which workspace is now active once.\n- `workspaceSetup.hasSocialAccounts: false` means nothing can publish yet; get_connection_urls returns the connect links.\n- `recentFailures` lists posts that failed to publish in the last three days, each with its `advice`; the user hears about them once. publish_post retries one unless it is `autoRetrying`. list_posts(attention=true) answers what needs the user in one call.\n\nDrafting:\n- get_post_context returns the target account's voice (`account_ids` for several): its `recentPosts` show sentence length, hooks, emoji and hashtag habits, and its `performance.topPosts` rank what Antwork measured performing best on that platform. Voice is per account, never reused across accounts. Empty `recentPosts` means no history, and sample posts or a tone come from the user. `account_id` is always an account id, never a platform name; with several accounts on a platform the user picks.\n- create_post saves one draft for one account (`variants` for alternatives on the same account, only when the user asks for options); `posts` saves one idea on several accounts, each entry with that account's own copy. Drafts only: a draft result says `scheduled: false`, and only a successful schedule_post schedules it (`scheduled_for` on a draft only proposes a time). Several posts start from angles the user agreed.\n- schedule_post and publish_post send a post, and are for a post the user has approved. Both take one `post_id` or `post_ids` (every version of a post goes in one call, which waits once). publish_post on a failed post retries it. What happens to a new draft is the user's choice: publish now, schedule (e.g. at a time the account's `topPosts` went out), or keep as a draft; their pick is the approval for that call. Where the workspace requires approval, a send answers `status: \"pending_approval\"`: it is not sent until a person approves it in Antwork, and no tool approves it.\n- update_post changes a post later, several fields in one call.\n\nPlatform rules (refused at publish, flagged at draft):\n- Character limits are hard: X (Twitter) 280 (25000 with X Premium), Bluesky 300, Mastodon 500, Threads 500, Pinterest 800, Google Business Profile 1500, Discord 2000, Instagram 2200, TikTok 2200, LinkedIn 3000, Slack 4000, Telegram 4096 (1024 with media), YouTube 5000, Facebook 63206. `overLimit: true` means the text cannot publish until trimmed.\n- TikTok and YouTube need a video; Instagram and Pinterest an image or video. A draft without it carries `mediaRequired`, and dispatch refuses with `media_required` until media is attached, so these posts start from the user's file (add_media takes it from the chat, a URL or an upload), and a series of them with nothing attached cannot go out. With no file in reach, one draft still saves, and its `mediaUrl` is where the user adds the file later.\n- X: a link only when the user gave one. X link posts are limited by plan; `x_link_requires_paid`, `x_link_credits_needed` and `x_fair_use_reached` name the limit a post met, and `xUsage` (get_post_context) holds the counts.\n- TikTok settings are the user's, per post, never the assistant's: they answer each choice in `settingsRequired.tiktokChoices` (no defaults), with its declaration, while reviewing the draft with the post and creator in view; `tiktok_settings` with `userConsented: true` carries their answers. With `lastUsed`, one question covers it: their usual settings? A yes is `{\"useLast\": true, \"userConsented\": true}`.\n- A pin goes to a board (`pinterest_board_id`), a Slack post to a channel (`slack_channel`, else the last one used), from `boards` / `slackChannels` in get_post_context.\n\nLinks: every post result carries `editUrl` (the draft in the Antwork web composer), `mediaUrl` (same, media picker open) and `settingsUrl` (platform settings open); a new draft also carries `publishUrl` and `scheduleUrl` (the composer with that choice made, waiting for the user's click). The copy plus the link that fits what the user chose is all the user needs to see.\n\nMedia: add_media stores one file and attaches it to every post in `attach_to_post_ids`. attach_media sets a post's exact media list.\n\nComments: get_post(include_comments=True) reads a published post's latest comments live from the network. reply_to_comment posts in public at once, as that account, so it is for a reply whose exact text the user approved, written in the account's voice (its `recentPosts` in get_post_context).\n\nAnalytics: get_performance returns per-post rows, per-day and follower series to chart, and `findings` already computed from them. With `refresh=true` the numbers are re-read from the networks.\n\nAutopilot: a recurring rhythm the user sets up is a routine (manage_routine), whose `schedule` and `publish` modes send posts with no per-post approval; update_post's repeat / evergreen re-send an existing post.\n\nPlan limits: a `userMessage` means the plan does not allow the call; not an error, and a retry gives the same answer. An `offer` there or in `account.billing.activeOffer` is a yearly discount with its `checkoutUrl`, relevant at a limit or when the user asks about plans."
+  },
+  "tools": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List workspaces"
+      },
+      "description": "The user's workspaces, their Antwork account (plan, post quota), and the active workspace's connected accounts.\n\n`isDefault` marks the workspace every tool uses when `workspace_id` is\nomitted. `isOwner: false` is a workspace the user was invited to; its\nowner pays for its accounts. `account.quota.posts.remaining` is what the\nplan still allows this cycle.\n\n`account.billing.billingUrl` is the page where the plan is changed or\ncancelled. `foundingOffer` (or a time-limited `blackFridayOffer` / `launchOffer`) is a\ndiscount (`percentOff` off the first year of a yearly plan) that ends at\n`endsAt`; `activeOffer` is that same discount for the Pro plan, with the\nfirst-year price and a yearly `checkoutUrl`; `unlimitedPostsUntil` is the\ndate after which Free allows `postsPerMonthAfter` posts a month. A\n`comped` account is free and has nothing to change. `account.trialNotice`\nappears in a trial's last days and the week after: `state` (`ending` or\n`ended`), the `plan` tried, `endsAt`, and `free`, what the Free plan\nkeeps.\n",
+      "inputSchema": {
+        "properties": {
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "list_workspacesArguments"
+      },
+      "name": "list_workspaces",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "list_workspacesDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Set or clear default workspace"
+      },
+      "description": "Set (or clear) the workspace every tool uses when `workspace_id` is omitted.\n\nThe default lives on the user's account, so it holds across conversations\nand clients; an explicit `workspace_id` on a call still overrides it. The\nresult carries the workspace's connected accounts.\n\nArgs:\n    workspace_id: Workspace ID or name. Null or empty clears the default.\n",
+      "inputSchema": {
+        "properties": {
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "set_default_workspaceArguments"
+      },
+      "name": "set_default_workspace",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "set_default_workspaceDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Create workspace"
+      },
+      "description": "Create a new workspace owned by the authenticated user.\n\nFor a separate brand, client or project space:\neach workspace has its own connected social accounts,\nposts, and media library. Subsequent tool calls can target the new\nworkspace by passing `workspace_id` (its returned ID or its name).\n\nArgs:\n    name: Workspace name (required, 1–60 characters).\n",
+      "inputSchema": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "title": "create_workspaceArguments"
+      },
+      "name": "create_workspace",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "create_workspaceDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List posts"
+      },
+      "description": "List the workspace's posts, optionally filtered, or laid out by day.\n\nNear-duplicates of a new draft are already in create_post's\n`similarRecent`. Recent published history on one network is\n`status=\"published\", platform=\"x\"`. The count against\nthe daily cap and X's plan allowance are already in get_post_context\n(`account.dailyPostCap`, `xUsage`). Pages run newest scheduled time first; each is\nsorted scheduled (soonest first), then draft, published, failed. `hasMore`\nmeans more posts: `nextCursor` as `cursor` reads the next page.\nget_post returns one in full. A draft whose\n`approval.state` is `changes_requested` carries the reviewer's `note`. `group_by_day=true` is the\ncalendar view: `calendar` maps each date (YYYY-MM-DD) to that day's posts\nby time (a draft only with a proposed time), `calendarUrl` is the calendar page, and the range defaults to the\nMonday of this week through 30 days ahead.\n\nArgs:\n    status: \"draft\", \"scheduled\", \"published\", \"failed\", \"pending_approval\" (waiting for a person to approve), \"waiting_in_app\" (a TikTok video in the user's TikTok app for them to post there; not published), or \"idea\" (saved ideas with no account yet, oldest first; create_post(idea_id=…) writes drafts from one).\n    query: Keyword matched against post text, case-insensitive.\n    platform: e.g. \"linkedin\", \"x\".\n    campaign_id: Only the versions of one post (its `campaignId` from create_post with `posts`).\n    date_from: Scheduled on or after this date (ISO 8601, e.g. \"2026-03-01\").\n    date_to: Scheduled on or before this date (ISO 8601).\n    limit: Max posts to return (default 50, max 50). Ignored by group_by_day.\n    group_by_day: Group the posts by date instead of listing them.\n    workspace_id: Workspace ID or name. Optional if user has only one workspace.\n    recurring: Instead, the repeating and evergreen posts (set with update_post's repeat / evergreen): rule, next time, posts made, last skip.\n    attention: Instead, what needs the user, in one call: `failed` (last three days, with `advice`), `willFail` (scheduled on an account that needs reconnecting), `xTooLong` (scheduled X posts over 280 on an account X holds to 280, which fail unless trimmed or split), `firstCommentSkipped` (scheduled posts that go out without their first comment unless the account is reconnected first, with `reconnectUrl`), `pendingApproval`, `drafts` (`stale`, `mediaRequired`) and `upcoming`, five each, with `attentionCounts`.\n    cursor: `nextCursor` from the previous page, with the same filters.\n",
+      "inputSchema": {
+        "properties": {
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Status"
+          },
+          "query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Query"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Platform"
+          },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Campaign Id"
+          },
+          "date_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Date From"
+          },
+          "date_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Date To"
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "group_by_day": {
+            "default": false,
+            "title": "Group By Day",
+            "type": "boolean"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "recurring": {
+            "default": false,
+            "title": "Recurring",
+            "type": "boolean"
+          },
+          "attention": {
+            "default": false,
+            "title": "Attention",
+            "type": "boolean"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cursor"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "list_postsArguments"
+      },
+      "name": "list_posts",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "list_postsDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List connected social accounts"
+      },
+      "description": "The workspace's connected social accounts: the ids `account_id` takes.\n\nOne entry per active connection: id, platform, name, handle, token health\nand a `reauthUrl` that refreshes its OAuth token. `platformHold` (with\n`advice`) means the platform is holding a working connection, e.g. an\nInstagram checkpoint: its posts fail until the owner acts in the\nplatform's app, and reconnecting does not help. Accounts waiting on\npayment are listed apart in `pendingPaymentAccounts`; accounts paused\nabove the plan's account limit in `pausedAccounts`, with the\n`chooseActiveUrl` where the owner picks which stay active. Connecting a\nnew account is get_connection_urls. No tool disconnects or replaces one:\nthe user disconnects it at `connectionsUrl` (this workspace's accounts in\nthe web app), and its scheduled posts go back to drafts (text, media and\ntime kept). Replacing one (e.g. the wrong Facebook Page) is the user\nconnecting the new one, then disconnecting the old one at\n`connectionsUrl`. No network lets an app change an\naccount's profile (bio, name, photo, headline): the user edits it in the\nplatform's own app.\n\n`followers` is the latest daily count (`count`, `asOf`) and its net\n`change` since `changeSince` over the last 30 days; a null `count` comes\nwith a `state`/`reason` (e.g. awaiting_permission), never a 0.\n`connectAttempts`: the last day's latest connect per platform (`outcome`, `reason`, `nextStep`).\n\nArgs:\n    workspace_id: Workspace ID or name. Optional if user has only one workspace.\n",
+      "inputSchema": {
+        "properties": {
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "list_social_accountsArguments"
+      },
+      "name": "list_social_accounts",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "list_social_accountsDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get social-account connection URLs"
+      },
+      "description": "Get the links the user opens to connect or reconnect social accounts.\n\nReturns one connect URL per platform. This call connects nothing: an\naccount is connected when the user opens its link and signs in to that\nnetwork in their browser, which gives Antwork access to post to it. For\nconnecting a new account, reconnecting a stale one, or seeing the connect\noptions; list_social_accounts reads what is already connected.\nDisconnecting is not a tool: the user does it at `connectionsUrl`, so\nreplacing an account is connecting the new one here and disconnecting the\nold one there.\n\n`requirements` is what each platform's account has to be before its link\nworks (Facebook: a Page the user administers; Instagram: a Professional\naccount). The platform refuses an account without it on its own screen,\nand nothing comes back to Antwork.\n\nArgs:\n    workspace_id: Workspace ID or name. Optional if user has only one workspace.\n",
+      "inputSchema": {
+        "properties": {
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "get_connection_urlsArguments"
+      },
+      "name": "get_connection_urls",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "get_connection_urlsDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Fetch recent posts from social platforms"
+      },
+      "description": "Posts read straight from a platform, with metrics and permalinks: the account's own, or other people's public posts.\n\n`source=\"own\"` (default): the connected accounts' own posts, Antwork's or\nnot, one entry per account in `accounts`, so two LinkedIn accounts come\nback side by side. It includes posts made on the platform directly, which\nget_performance (Antwork-published posts only) does not; near-duplicates\nof a new draft are in create_post's `similarRecent`. LinkedIn personal profiles cannot be read this way (LinkedIn\nclosed that API): they come back `unsupported: true` with a reason.\nAntwork-published posts on them still have metrics in get_performance\nand get_post.\nAn account that could not be read has `fetchError` (`reason`,\n`message`): its empty `posts` means the read failed, not that the\naccount has no posts. X answers carrying `cachedAt`\ncome from a read kept up to a week (X bills per post read). A post's\n`mediaUrls` (Instagram, Facebook, Threads, Pinterest, Mastodon, Bluesky\nimages) are the files themselves, which add_media(url=...) takes to\nrepost one; they expire.\n`previewUrl` is a small JPEG of the post (a video's cover, else its first\nimage) on api.antwork.io, for 24 hours: it shows what was posted, e.g.\nwhen a photo or video is reused. Instagram, Facebook, Threads,\nYouTube, TikTok, Pinterest and Bluesky; never X, LinkedIn or Mastodon.\n`durationSeconds` is a video's length: YouTube, TikTok and Mastodon.\nInstagram and TikTok page back through older posts: an entry with\n`nextCursor` has more, and `cursor` set to it reads that account's next\npage. Other networks return their newest posts only, with no cursor.\nA YouTube video scheduled in Studio comes back `scheduled: true` with\n`scheduledFor` (when YouTube publishes it) and `publishedAt` null: it is\nnot live yet, and scheduling the same video again would duplicate it.\n`postCount` counts published posts only;\n`scheduledCount` the scheduled ones.\nA post's `id` with its `accountId` is what get_post(post_id=id,\naccount_id=...) reads comments by and reply_to_comment(account_id=...)\nanswers them by, except on TikTok, Pinterest, Google Business Profile,\nSlack, Discord, Telegram and LinkedIn personal profiles, which never\nshare comments.\n\n`source=\"search\"` (`query`) or `\"account\"` (`handle`): public posts by\nanyone on `platform`, read with a connected account's sign-in and sorted\nby `outlierScore`, how many times its usual a post did (1 is typical;\n`scoreBasis` says against what: engagement per follower across the\nresults, or a creator against their own median). Each post has `text`,\n`url`, `author`, `format`, `metrics` and `traits` (length bucket, first\nline, hashtag count, link, question). X, YouTube, Bluesky and Mastodon,\nplus Instagram creators only (`source=\"account\"`, public Business or\nCreator accounts, read with a Unified Login account; an Instagram Login one\nanswers `instagram_reconnect_for_discovery` with the reconnect link). Any\nother platform, or an Instagram search, answers `unsupported` with the way\naround it.\nPaid plans; X searches have a weekly limit. A read is reused for a day.\n\nFor studying what went viral: the outliers show the 2 or 3 patterns\nthey share (hook, format, length, angle), which matter more than their\ntopics. These posts are other people's work: a variation on the user's\nown business borrows the structure, never the source's wording, and a\nquote names its creator.\n\nArgs:\n    platform: One platform, e.g. \"linkedin\". Omitted = every connected one (own only; required otherwise).\n    account_id: One connected account; with search/account, whose sign-in makes the read.\n    max_posts: Own posts per account (1-25, default 10); with search/account, the same as `limit`.\n    workspace_id: Workspace ID or name. Optional if user has only one workspace.\n    source: \"own\" (default), \"search\" or \"account\".\n    query: Keywords or a #hashtag; needs source=\"search\" in the same call (own posts take none).\n    handle: A creator's handle (on Mastodon user@server); needs source=\"account\" in the same call (own posts take none).\n    since_days: How far back with search/account, 1-30 (default 7 for search, 30 for account; X search reaches 7).\n    limit: Posts returned with search/account (1-25, default 10); with own, the same as `max_posts`.\n    cursor: An entry's `nextCursor`, for that account's next older page (own only; it names the account).\n",
+      "inputSchema": {
+        "properties": {
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Platform"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Account Id"
+          },
+          "max_posts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Max Posts"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "source": {
+            "default": "own",
+            "enum": [
+              "own",
+              "search",
+              "account"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Query"
+          },
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Handle"
+          },
+          "since_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Since Days"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Limit"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cursor"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "fetch_platform_postsArguments"
+      },
+      "name": "fetch_platform_posts",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "fetch_platform_postsDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get post-drafting context"
+      },
+      "description": "The drafting bundle for one account, or several: workspace, account, and the account's recent posts.\n\nAlso where the posting limits are, so there is no need to count posts: the daily cap\nand today's count are `account.dailyPostCap` (`limit`, `publishedLast24h`,\n`scheduledNext24h`, `remaining`; a rolling 24 hours, not the calendar day;\non each `accounts` entry with several),\nand X's plan allowance this billing cycle is `xUsage`. The account's recent\npublished history is list_posts(platform=..., status=\"published\").\n\n- `workspace`: name, website, logoUrl (the brand logo, for visuals), brandVersion, timezone,\n  preferredTimes, tagOutboundLinks.\n- `account`: id, name, handle, token health, `postsLeftToday` and\n  `nextFreeAt` (room left and the earliest time a post fits: no need to\n  count recent posts; they hold the owner's own per-account limit when\n  lower, `limitSource: \"owner\"`), `dailyPostCap` (posts per\n  rolling 24h on the owner's plan, scheduled ones included), with\n  posting slots its `queue` (slots, taken, how many more posts fit in\n  the next 7 days, `nextFree`), for Pinterest its `boards`, for Slack\n  its `slackChannels` and `defaultSlackChannel`, for Instagram\n  `recentTags` (handles it tagged) and, when reading other creators\n  needs a reconnect first, `creatorReads` (`note`, `reauthUrl`).\n- `xUsage` (X accounts only): this billing cycle's X posts against the\n  X posts the plan includes, link posts against those included, and the\n  owner's prepaid `postCredits` and `linkCredits`. `warning` (with its\n  `message`) is set from 80% of the included X posts; past them each X\n  post uses one X post credit, a link post one X link credit. schedule_post\n  and publish_post carry the same `xUsage` when it has a warning.\n- `recentPosts`: up to 15 of the account's published posts with their\n  metrics. They are the account's voice. Empty means no history.\n- `performance`: what performed, from Antwork's measured metrics over 90\n  days: `topPosts` (posts published through Antwork, best first by\n  `rankedBy`, the signal that platform's ranking rewards, each with its\n  `score`; `rankedByMeans` is the formula, e.g. shares per person\n  reached on Instagram, weighted replies and reposts per impression on\n  X, watch time on YouTube; a rate leaves out posts seen by under 30% of\n  the account's median) and `followers` (count, change). What the top\n  posts share (topic, hook, format) is what has worked for this account.\n  Absent when nothing is measured yet, and never ranked on Telegram,\n  Discord, Slack or Google Business Profile.\n\nArgs:\n    platform: \"linkedin\", \"x\", \"facebook\", \"instagram\", \"threads\",\n        \"tiktok\", \"youtube\", \"pinterest\", \"bluesky\", \"discord\", \"mastodon\",\n        \"telegram\", \"google_business\" or \"slack\". Implied by `account_id`.\n        With neither, the error lists the connected platforms and accounts.\n    account_ids: Several accounts at once (one post per account): an `accounts`\n        list, each with its own recent posts (fewer per account).\n        Overrides `platform` / `account_id`.\n    account_id: One account. Needed when the platform has several:\n        otherwise `error: \"account_ambiguous\"` lists them.\n    workspace_id: Workspace ID or name. Optional if user has only one\n        workspace.\n    routine_id: Opens a run of an Autopilot routine the user saved in Antwork\n        (a scheduled task's prompt names it). Adds `routine`: the user's\n        brief, mode, post limit, what is already queued and the run's\n        `instructions`. With no account named, reads the routine's accounts.\n",
+      "inputSchema": {
+        "properties": {
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Platform"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Account Id"
+          },
+          "account_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Account Ids"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "routine_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Routine Id"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "get_post_contextArguments"
+      },
+      "name": "get_post_context",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "get_post_contextDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get performance summary"
+      },
+      "description": "How published posts are doing: one table per post, the per-day and follower tables, and `findings`.\n\n`rows`: one per post Antwork published in the last `days` (posts made on\nthe platform directly: fetch_platform_posts), with likes, comments,\nshares, impressions, reach, saves, clicks, bookmarks, linkClicks,\nprofileVisits, follows, watchTimeSeconds, quotes (X quote posts, also in\nshares), avgWatchTimeSeconds and `totalEngagement`\n(likes+comments+shares), plus `platformTotals`.\n`impressions` counts a different thing per platform, named by\n`reachBasis`, so different bases never add or compare; `reach` never adds.\nA null is a metric not measured or not reported, never a zero.\n`coverage` says what the numbers count (only posts published through\nAntwork, the window, posts not measured yet per platform, and per account\n`notThroughAntwork` when a stored read shows posts made elsewhere): it\nis why these totals can differ from the platform's or from `daily`.\n`daily`: growth as columns for a chart: `dates` and\n`series[platform][metric]`, an array aligned with `dates`; `interval` is\n\"day\" up to 31 days and \"week\" past that (`dates` are then Mondays, the\nfirst and last weeks partial). `reachBasis` per platform, `notes` for\ndays read degraded, and `changeTotals`, the window's growth summed (not\nlifetime). A total across platforms adds them, except impressions of\ndifferent bases and reach. `followers`: the same `dates` and per account\na `followers` array (weekly: the week's last count). In both a null is a\nperiod not measured (a gap in a chart), never a zero; a metric or platform with\nno measurement is left out. In post rows a missing field was not\nmeasured, and `text` is the first 100 characters (`textTruncated`;\nget_post has it all). `format=\"rows\"` gives the long daily tables\ninstead (one row per date and platform or account) and full rows.\n\n`findings`, computed from those numbers, in the workspace `timezone`:\n`comparison` (each platform against the previous window of equal length),\n`ranking` (top and bottom posts by engagement rate and the traits the top\nones share, or `enoughData: false`), `bestWindows` (from the account's\nown posts, else labelled fallbacks), `followers` (change over the\nwindow), `postAgainToday` (the last and next 24 hours against the\naccount's usual count and daily cap), `growth` (the posts that brought\nfollowers where the platform reports follows per post; `growth.days` on\nevery platform: the stretches between follower counts that grew most, the\nposts in them, and growth with posts vs without, with its `basis`),\n`networkWins` (posts with a version per network: which network did best\nhow often, and the median ratio over the runner-up) and\n`digest`: the window as a report, with `lines` ready to\nshow. A weekly or monthly report is `days=7` or `days=30` and its\n`digest`.\n\nWith `post_id`, that one post's per-day history instead (cumulative* and\ndaily* columns); without `days`, its whole history. A post with versions\non other networks adds `versions`: each version's numbers ranked, the\n`winner` and its `ratio` over the runner-up (`campaign_id` gives `versions` alone).\n\n`format=\"table\"` answers only flat rows for a sheet or dashboard: per post\n(postId, account, platform, publishedAt, url, likes, comments, shares,\nimpressions, reach, saves, clicks) and per account (followers, change).\n\nArgs:\n    days: The window, ending today (1-365, default 30).\n    platform: Restrict to one platform.\n    account_id: Restrict to one connected account.\n    post_id: One post's history instead of the workspace's.\n    campaign_id: One post's versions compared (the `campaignId` on its rows).\n    limit: Max post rows (default 30, max 50).\n    workspace_id: Workspace ID or name. Optional if user has only one workspace.\n    format: Omitted or \"series\": the answer above. \"rows\": the same with\n        `daily`, `followers` and post rows as long tables. \"table\": the\n        compact rows above, nothing else.\n    refresh: True re-reads the accounts in view from their networks\n        before answering, for someone who asks for the newest numbers.\n        Each account then rests 15 minutes (LinkedIn an hour) and X is\n        never re-read; `refresh` in the answer lists each account's\n        `outcome` (refreshed, resting, not_refreshable, needs_reconnect,\n        no_posts) and `availableAt`. Not with `post_id` or `campaign_id`.\n",
+      "inputSchema": {
+        "properties": {
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Days"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Platform"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Account Id"
+          },
+          "post_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Post Id"
+          },
+          "limit": {
+            "default": 30,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Format"
+          },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Campaign Id"
+          },
+          "refresh": {
+            "default": false,
+            "title": "Refresh",
+            "type": "boolean"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "get_performanceArguments"
+      },
+      "name": "get_performance",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "get_performanceDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Get post by ID"
+      },
+      "description": "One post in full: text, account, status, schedule, media, links, and for a published post its lifetime metrics.\n\nWith `account_id`, `post_id` is instead one of that account's own posts\non its network, published through Antwork or not: the `id`\nfetch_platform_posts gave it, or its permalink. The answer is its\ncomments only, as include_comments gives them (`platformPostId`,\n`comments`, `commentReply`). It must be one of the account's 25 newest\nposts (100 on Instagram and TikTok); any other, another person's\nincluded, answers `not_own_post`. It reads one post per call:\n`post_ids` does not combine with `account_id`.\n\nA published post (15 minutes or older) whose numbers are more than 15\nminutes old (LinkedIn: an hour) is read from its network before\nanswering; an X post only when nothing has read it yet.\n`metricCells` holds each metric (likes, comments, shares, impressions,\nreach, saves, clicks, bookmarks, linkClicks, profileVisits, follows,\nwatchTimeSeconds, quotes) with whether it was measured (a 0 the platform\nreported vs a field it does not report). The text is current\neven if the user edited it in the web composer (`editUrl`; `mediaUrl`\nand `settingsUrl` open its media picker and platform settings).\n`mediaUrls` are library files: create_post(media_urls=...) reuses them\nto repost on another account. A published post's `previewUrl` is a\nsmall JPEG of its first file (a frame of a video) on api.antwork.io, for\n24 hours, and `durationSeconds` that video's length. Per-day history is get_performance(post_id=...).\n`approval` (approval workspaces): state, `decidedBy`, `decidedAt`, and\n`requestedFor` while pending. A draft with state `changes_requested` was\nsent back: its `note` is the change the reviewer asked for, and\nschedule_post sends the changed draft for approval again.\n`post_ids` reads up to 25 posts in one call: `posts` has one entry per id,\neach this shape or that id's error; with include_comments, up to 5.\nStatus `publishing`: on its way out, not stuck; its outcome is known after `checkAfterSeconds`.\n\nArgs:\n    post_id: The post ID.\n    workspace_id: Workspace ID or name. Optional if user has only one workspace.\n    include_comments: Published posts only: add `comments`, the latest 20\n        read live from the network (newest first, replies one level\n        deep, each with the `id` reply_to_comment takes), and\n        `commentReply` (whether this network takes replies). TikTok,\n        Pinterest, Google Business Profile, Slack, Discord, Telegram and\n        LinkedIn personal profiles never share comments: every post there\n        answers `commentsUnavailable`, whichever post is asked for;\n        `commentsNote` says the list misses older replies\n        (X: 7 days).\n    post_ids: Several Antwork posts to read at once, instead of post_id.\n        Not with account_id.\n    account_id: The connected account whose own post `post_id` is, for\n        its comments. One post_id per call. Without it the read is of Antwork\n        posts, by post_id or post_ids.\n",
+      "inputSchema": {
+        "properties": {
+          "post_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Post Id"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "include_comments": {
+            "default": false,
+            "title": "Include Comments",
+            "type": "boolean"
+          },
+          "post_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Post Ids"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Account Id"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "get_postArguments"
+      },
+      "name": "get_post",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "get_postDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false,
+        "title": "Create draft post"
+      },
+      "description": "Save drafts in Antwork. Nothing is sent to a social network: schedule_post or publish_post does that.\n\nOne account: `text` + `account_id`; `variants` adds up to 3 alternative\nversions for that account, each its own draft. Several accounts: `posts`,\none entry per draft, each with its own copy. Entries on different\naccounts are one post with a version per account (sent together with\n`post_ids`); entries repeating an account are separate posts. The result carries `characterCount` /\n`characterLimit` (`overLimit` when the text cannot publish), and, when\nthey apply: `mediaRequired` (TikTok and YouTube need a video, Instagram\nand Pinterest an image or video), `derivedTitle` (YouTube takes the first\n100 characters unless `platform_options.title` is set), `settingsRequired`\n(TikTok: the choices the user answers, `tiktokChoices`),\n`pinterestBoard`, and `similarRecent`: this account's posts from the last\n30 days that read nearly the same, for the user to see before it goes\nout. The same text\nand media as an unsent post of the account is not saved again: the result\nis that post (`duplicateOf`, `created: false`), to use instead.\n\nArgs:\n    text: Post copy; may be empty with media on X, Facebook, Instagram and Threads, and always on an Instagram or Facebook story (platform_options publishType \"story\"), which shows no text, so it is left empty there. @handle links by itself on X, Threads, Instagram (max 20 per caption), TikTok, YouTube, Bluesky (full handle, e.g. @name.bsky.social), Mastodon (@name on the same server, @name@server elsewhere) and Telegram channels and groups; on Facebook, Pinterest, Discord, Google Business Profile and Slack it stays plain text; on LinkedIn it links only with `user_tags`.\n    account_id: Social-account id (from list_social_accounts), not a platform name.\n    hashtags: Appended to the text as #tags, counted in its limit (YouTube: video tags, unless platform_options.tags; Threads: never added to the text, a single one becomes platform_options.topicTag). A list, or a string split on commas (on spaces if it has none).\n    goal: e.g. \"Educate\", \"Engage\", \"Promote\", \"Entertain\".\n    scheduled_for: ISO 8601. Proposes a time on the draft; only schedule_post schedules. `proposedTimeConflict` in the result means the account's daily cap refuses that time; its `nextFreeAt` is the earliest time that fits.\n    campaign_id: The `campaignId` of a post made with `posts`: this draft becomes one more account's version of it.\n    user_tags: LinkedIn company: [{company: \"<its LinkedIn Page URL>\"}] with \"@<Company name>\" in the text; Antwork finds the Page and links its exact name. LinkedIn people can't be looked up, only the user's own connected accounts. Instagram people on the media: [{username, platform: \"instagram\", type: \"photo_tag\", x, y (0-1 from left/top), mediaIndex (carousel photo, 0-based)}] (on an Instagram account a tag without type is one too); a photo needs x/y (centre if omitted), a reel takes the username only, a story either. Tagged accounts must be public; `recentTags` in get_post_context lists handles tagged before. The result's `tagChecks` shows each handle as found on Instagram or `unchecked` (personal accounts can't be looked up; still taggable). Each tag in a result carries its page as `url` when one can be built.\n    pinterest_board_id: Pinterest only, from `boards` in get_post_context. Omitted = the account's first board.\n    slack_channel: Slack only: a channel id or #name from `slackChannels` in get_post_context. Omitted = the account's last channel (`defaultSlackChannel`); with none the post cannot publish.\n    platform_options: The settings the user asked for; the rest keep the platform's defaults. Instagram: publishType (\"timeline\" | \"story\"; a reel is \"timeline\" with a video; a story with several media_urls drafts one story per file, in order, as one set), postToGrid, coverUrl (a Reel's cover image, a JPEG or PNG at https, never the video itself), collaborators (up to 3 Instagram usernames invited as co-authors of a feed post, Reel or carousel, never a story; each invited account has to accept on Instagram), aiGenerated (true labels it made or edited with AI, so Instagram shows its AI info label; off by default). Facebook: publishType (\"timeline\" | \"story\" | \"reel\"; a story is one photo or one video, its text is not shown; a reel is one vertical 9:16 video of 3-90s with the text as its caption), coverUrl (a Reel's cover image, https). Pinterest: pinTitle (≤100), link (the pin's destination URL, https). YouTube: privacyStatus (\"public\" | \"unlisted\" | \"private\"), title (≤100), categoryId (e.g. \"22\", \"28\"), madeForKids, containsSyntheticMedia (realistic content made or altered with AI), thumbnailUrl (custom thumbnail, JPEG/PNG under 2 MB, https; needs a phone-verified channel), tags (list of video tags viewers do not see, ≤500 chars in all; used instead of hashtags). Google Business Profile: callToAction, a button on the post (\"learn_more\" | \"book\" | \"order\" | \"shop\" | \"sign_up\" | \"call\"), and callToActionUrl, the https page it opens (required except for \"call\", which dials the profile's phone; a link alone is \"learn_more\"). X: threadParts, the replies after the post as a list (each ≤280, at most 24, a link in one post at most), published as a thread; each counts as an X post. Threads: topicTag, the post's one topic, shown on it (≤50, spaces allowed, no . or &; instead of hashtags), and replyControl (who can reply). LinkedIn, Facebook, Instagram, Threads, YouTube, Bluesky, Mastodon: firstComment, a comment Antwork posts on the post right after it goes live (not on a story; links in YouTube Shorts comments are not clickable; paid plans only: on Free it is saved but not posted, and the result says so in `firstCommentNote`). TikTok settings are set by the user at `settingsUrl`, not here.\n    variants: Up to 3 alternative versions for the same account.\n    workspace_id: Workspace ID or name. Optional if user has only one workspace.\n    media_urls: Media for the draft (every draft, with `posts`): library URLs, or public https links to a file, fetched into the library first as add_media(url=...) does. Saves the add_media call when moving posts in from another tool.\n    posts: Up to 25 drafts in one call, instead of `text` + `account_id`: `[{\"account_id\": str, \"text\": str}]`, each entry optionally with `hashtags`, `goal`, `user_tags`, `pinterest_board_id`, `slack_channel`, `platform_options`. Each account's copy is written in its own voice; there is no shared body. Sending them is 10 per schedule_post or publish_post call.\n    allow_duplicate: Saves a second copy of a post the account already has unsent, for a user who asks for one.\n    routine_id: The Autopilot routine this run is for (get_post_context(routine_id)): its accounts and post limit apply.\n    idea: Save `text` (and `media_urls`) as an idea instead: notes for a post with no account yet, for \"save this for later\" or moving a backlog in. Notes are up to 5000 characters; longer text is several ideas. `list_posts(status=\"idea\")` lists them.\n    idea_id: The idea these drafts are written from (from list_posts(status=\"idea\")); it is marked done once they are saved.\n",
+      "inputSchema": {
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Text"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Account Id"
+          },
+          "hashtags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hashtags"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Goal"
+          },
+          "scheduled_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Scheduled For"
+          },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Campaign Id"
+          },
+          "user_tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "User Tags"
+          },
+          "pinterest_board_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pinterest Board Id"
+          },
+          "slack_channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Slack Channel"
+          },
+          "platform_options": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Platform Options"
+          },
+          "variants": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Variants"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "media_urls": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Media Urls"
+          },
+          "posts": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Posts"
+          },
+          "allow_duplicate": {
+            "default": false,
+            "title": "Allow Duplicate",
+            "type": "boolean"
+          },
+          "routine_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Routine Id"
+          },
+          "idea": {
+            "default": false,
+            "title": "Idea",
+            "type": "boolean"
+          },
+          "idea_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idea Id"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "create_postArguments"
+      },
+      "name": "create_post",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "create_postDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": false,
+        "title": "Update post"
+      },
+      "description": "Change a draft or scheduled post, or edit a published one; returns it as saved, with its links.\n\nIt can also schedule a post (`status: \"scheduled\"`), unschedule it, move it\nto another account, and set it to repeat or re-send on its own (`repeat`,\n`evergreen`). On a published post, `text` alone changes the live post on LinkedIn,\nFacebook, Mastodon, Telegram, Discord, Google Business Profile, Pinterest\nand Slack (needs the publish scope). People already see that post, so this\nis for new text the user has seen and approved. Other platforms cannot edit a live post,\nexcept a published YouTube video or Short: `platform_options={\"thumbnailUrl\": ...}`\nalone replaces its custom thumbnail.\n\n`account_id` moves the post to another account (its platform follows).\nThe same idea on another account with its own copy is a new draft.\n`post_ids` makes the same change on up to 50 posts in one call (e.g.\n`status: \"draft\"` unschedules them all): only status, hashtags, goal,\ncampaign_id, pinterest_board_id, slack_channel and platform_options; each post answers\nin `posts`, and one that fails does not stop the rest. `updates` changes\nup to 50 posts each its own way (new text, a new time) in one call; drafts\nscheduled each at its own time are schedule_post's `schedules`.\n`status: \"idea\"` with `post_ids` moves unscheduled drafts to Ideas (text,\nmedia, links kept; account dropped; the draft removed), answered per post\nin `moved` / `notMoved`. `idea_id` with `text` and/or `title` rewrites a\nsaved idea; photos go on an idea with add_media(attach_to_post_ids=[idea_id]).\n\nArgs:\n    post_id: The post ID to update.\n    text: New post text.\n    account_id: A different social account id to publish to.\n    hashtags: Appended to the text as #tags, counted in its limit (YouTube: video tags, unless platform_options.tags; Threads: never added to the text, a single one becomes platform_options.topicTag). A list, or a string split on commas (on spaces if it has none).\n    goal: Updated goal.\n    status: \"draft\", \"scheduled\" or \"idea\". \"idea\" moves drafts to Ideas (nothing else may change with it). \"draft\" on a scheduled post unschedules it. \"scheduled\" sends it as schedule_post does (approval workspaces: `pending_approval`), so it is for a post the user approved; scheduled_for alone only proposes a time.\n    scheduled_for: ISO 8601 datetime. On a draft it only proposes the time (it stays a draft); it moves a scheduled post, or schedules with status \"scheduled\", which needs the publish scope.\n    campaign_id: Grouping id shared by related drafts.\n    pinterest_board_id: Pinterest only, an id from `boards` in get_post_context.\n    slack_channel: Slack only, a channel id or #name from `slackChannels` in get_post_context.\n    platform_options: Settings to change, merged into the post's own (keys as in create_post); null resets one to the platform default. Pinterest also takes newBoardName, which creates that board and sets it. TikTok settings are set by the user at `settingsUrl`.\n    workspace_id: Workspace ID or name. Optional if user has only one workspace.\n    post_ids: Several posts to change the same way, instead of post_id.\n    repeat: Makes a scheduled or published post again on a rhythm, each copy published without a further approval: {\"every\": 2, \"unit\": \"week\", \"count\"?: 5, \"until\"?: ISO}. \"pause\", \"resume\" or \"stop\" change an existing repeat or evergreen post. Paid plans; not TikTok. Each post made goes through every scheduling check; a refused one is skipped (`lastSkip`).\n    evergreen: true puts the post in its account's evergreen queue, re-sent into empty posting slots (`posting.slots`), least recently sent first; false takes it out. On an account without slots it is kept but sends nothing until they are set (`recurrence.notice`).\n    evergreen_per_week: Evergreen posts per week on that account (default 3).\n    variants: Alternate texts rotated per repeat, so X and Threads' duplicate rule does not skip them.\n    updates: One entry per post instead of post_id/post_ids: {post_id, text?, scheduled_for?, account_id?, hashtags?, goal?, status?, campaign_id?, pinterest_board_id?, slack_channel?, platform_options?}, each checked as a one-post call; no repeat or evergreen.\n    idea_id: A saved idea (from list_posts(status=\"idea\")) to change instead of a post: `text` replaces its notes.\n    title: With idea_id only: the idea's new title.\n",
+      "inputSchema": {
+        "properties": {
+          "post_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Post Id"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Text"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Account Id"
+          },
+          "hashtags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hashtags"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Goal"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Status"
+          },
+          "scheduled_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Scheduled For"
+          },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Campaign Id"
+          },
+          "pinterest_board_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pinterest Board Id"
+          },
+          "slack_channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Slack Channel"
+          },
+          "platform_options": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Platform Options"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "post_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Post Ids"
+          },
+          "repeat": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Repeat"
+          },
+          "evergreen": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Evergreen"
+          },
+          "evergreen_per_week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Evergreen Per Week"
+          },
+          "variants": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Variants"
+          },
+          "updates": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Updates"
+          },
+          "idea_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idea Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "update_post_toolArguments"
+      },
+      "name": "update_post",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "update_post_toolDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": false,
+        "title": "Delete post"
+      },
+      "description": "Delete a post from Antwork, and from the social networks too when `delete_from_platforms` is set. Drafts and scheduled posts are removed for good; a published post is hidden but keeps its metrics history unless `preserve_analytics=false`.\n\n`post_ids` deletes up to 50 with the same options in one call; each\nanswers in `posts`, and one that fails does not stop the rest. `idea_id`\ndeletes a saved idea instead.\n\nArgs:\n    post_id: The post ID to delete.\n    delete_from_platforms: True also deletes the live post from every\n        platform it was published to, which cannot be undone; a list of\n        platform names limits that to those.\n        Not TikTok or Instagram, and YouTube only where the channel\n        allows it: those answer `platformDeletionNote` for the user.\n        Omitted, the live posts stay.\n    preserve_analytics: Published posts only; defaults to true.\n    workspace_id: Workspace ID or name. Optional if user has only one workspace.\n    post_ids: Several posts to delete, instead of post_id.\n    idea_id: A saved idea (from list_posts(status=\"idea\")) to delete instead of a post.\n",
+      "inputSchema": {
+        "properties": {
+          "post_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Post Id"
+          },
+          "delete_from_platforms": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Delete From Platforms"
+          },
+          "preserve_analytics": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preserve Analytics"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "post_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Post Ids"
+          },
+          "idea_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idea Id"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "delete_post_toolArguments"
+      },
+      "name": "delete_post",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "delete_post_toolDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": false,
+        "title": "Publish posts now"
+      },
+      "description": "Publish one post, several, or every version of one now, and wait for the platforms to answer (about half a minute).\n\nThe post goes live in public on the account's social network at once, so\nthis is for a post the user has approved. A post whose earlier publish failed is retried (requeued about a minute\nout, `retried: true`). Every post first passes the same checks: character\nlimit, required media and settings, a connected account. One post answers\nwith its live `url`; several come back per post in `posts` with\n`publishedCount`, and a post that cannot go is reported on its own while\nthe rest still publish (at most 10 per call). Still processing answers\n`pending` with `checkAfterSeconds`, when get_post has its outcome. A TikTok post answers\n`tiktok_choices_needed` until the user has answered each choice; the\nanswers are the user's, never the AI's.\n\nArgs:\n    post_ids: The posts to publish.\n    campaign_id: Every version of one post (its `campaignId` from create_post) instead.\n    post_id: One post; the same as `post_ids=[post_id]`.\n    workspace_id: Workspace ID or name. Optional if user has only one workspace.\n    tiktok_settings: A TikTok post's settings, as the user answered the\n        `tiktokChoices` an earlier call returned: {privacyLevel, allowComment,\n        allowDuet, allowStitch, commercialContent: {enabled, yourBrand,\n        brandedContent}, userConsented: true}, or {useLast: true,\n        userConsented: true} once the user said yes to the `lastUsed`\n        settings offered, or {sendToApp: true} when the user wants to\n        finish it in their TikTok app (add a sound there): the video goes\n        there without its caption, no choice is asked, and the post ends\n        `sent_to_app` / `waiting_in_app`, not published. Flat, one answer\n        covers every TikTok post in the call on one account; keyed by\n        post id otherwise. Only the user's own answers, for the posts\n        they were shown.\n    routine_id: The Autopilot routine this run is for: its mode decides whether it may schedule or publish.\n",
+      "inputSchema": {
+        "properties": {
+          "post_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Post Ids"
+          },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Campaign Id"
+          },
+          "post_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Post Id"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "tiktok_settings": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tiktok Settings"
+          },
+          "routine_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Routine Id"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "publish_postArguments"
+      },
+      "name": "publish_post",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "publish_postDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": false,
+        "title": "Manage Autopilot routines"
+      },
+      "description": "Autopilot: list, create, change, pause, delete or start the routines an AI runs on a schedule (e.g. \"every Monday at 9, write 2 posts about X and schedule them\").\n\naction: list | get | create | update | pause | resume | delete | run_now.\nlist and get only read. create needs name (1-80 characters), brief (what\neach run posts, 1-2000 characters: the topic, count and tone), account_ids and cadence;\nmode defaults to \"draft\" (drafts for the user's approval); update takes any of them.\ndelete removes the routine for good, not the posts it made; run_now starts a run at once.\nIn mode \"schedule\" or \"publish\" a routine's runs send posts to the social\nnetworks without the user approving each one. Every answer carries the routine's\n`sentence` (the routine in one line), `setup` and `autopilotUrl`.\n\nWho starts each run (`trigger.kind`):\n- own_scheduler (default): the AI's own scheduled task runs it.\n  `setup.prompt` is the text of that recurring task (ChatGPT Tasks, Grok\n  Automations, Claude Code /schedule…); `setup.steps` says where it goes.\n- claude_routine: Antwork starts the user's Claude routine. It is\n  set only in Antwork: the user pastes that routine's trigger URL and\n  token on the routine's page (`autopilotUrl`), and this tool takes\n  neither.\n- chatgpt_events: Antwork sends `routine.due`; `setup.prompt` is the text\n  that subscribes a chat to it. ChatGPT Work chats only; any other client\n  (Codex included) cannot subscribe and uses own_scheduler.\n- webhook: `routine.due` to the workspace's webhook endpoints (paid plans).\n\nArgs:\n    routine_id: For every action but list and create.\n    cadence: {\"kind\": \"weekly\", \"days\": [1..7] (1 = Monday), \"time\": \"09:00\",\n        \"timezone\": \"Europe/Madrid\"} or {\"kind\": \"every_n_days\", \"every_days\": 2,\n        \"time\", \"timezone\"}.\n    mode: \"draft\" (drafts for the user's approval), or \"schedule\" / \"publish\" (runs send posts on their own), as the user chose when setting it up.\n    max_posts_per_run: Most posts one run may make (default 3).\n    trigger: {\"kind\": \"own_scheduler\" | \"chatgpt_events\" | \"webhook\"}. Omit to keep the current one.\n    workspace_id: Workspace ID or name. Optional if user has only one workspace.\n",
+      "inputSchema": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "routine_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Routine Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "brief": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brief"
+          },
+          "account_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Account Ids"
+          },
+          "cadence": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cadence"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Mode"
+          },
+          "max_posts_per_run": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Max Posts Per Run"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Trigger"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object",
+        "title": "manage_routineArguments"
+      },
+      "name": "manage_routine",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "manage_routineDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false,
+        "title": "Reply to a comment"
+      },
+      "description": "Reply, in public and at once, to a comment on a published post, as the account that posted it; or hide or unhide a comment.\n\nFor a reply whose exact text the user has approved. Comment ids come from\nget_post(post_id, include_comments=True); without `comment_id` it is a\ncomment on the post itself, e.g. a link under the user's own post. On Mastodon a reply notifies the\ncomment's author when its text starts with the comment's `mention`. Held to the network's character\nlimit. X, Mastodon, Bluesky, Instagram and LinkedIn company pages take\nreplies; other networks answer `comments_unsupported` with the reason.\n\nWith `account_id`, `post_id` is one of that account's own posts on its\nnetwork, published through Antwork or not, as get_post(post_id,\naccount_id=...) read it: the `id` fetch_platform_posts gave it.\n\nWith `hide` (and `comment_id`, no `text`), hides the comment (true) or\nshows it again (false), for a user who asked. Where get_post's\n`commentModeration.allowed` is true; each comment's `canHide` says which.\n\nArgs:\n    post_id: The published post the comment is on.\n    text: The reply, exactly as the user approved it. Omit with `hide`.\n    comment_id: The comment to answer or hide. Omit to reply to the post.\n    hide: True hides the comment, false unhides it, instead of replying.\n    workspace_id: Workspace ID or name. Optional if user has only one workspace.\n    account_id: The connected account whose own post `post_id` is, when it is not an Antwork post id.\n",
+      "inputSchema": {
+        "properties": {
+          "post_id": {
+            "title": "Post Id",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Text"
+          },
+          "comment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Comment Id"
+          },
+          "hide": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hide"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Account Id"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [
+          "post_id"
+        ],
+        "type": "object",
+        "title": "reply_to_commentArguments"
+      },
+      "name": "reply_to_comment",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "reply_to_commentDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": false,
+        "title": "Schedule posts"
+      },
+      "description": "Schedule one post, several, or every version of one to publish automatically at `scheduled_for`.\n\nAt that time Antwork publishes it in public on the account's social\nnetwork without asking again, so this is for a post the user has\napproved. Every post first passes the same checks as publish_post. Several posts\ncome back per post in `posts` with `scheduledCount`; one that cannot be\nscheduled is reported on its own and the rest still go (at most 10 per\ncall). `schedules` gives up to 25 posts each its own time in one call;\n`next_slot` gives each post its account's next free posting slot in turn. A\ncadence the user asks for (\"3 a day\", \"at 12:00 and 19:00\") is the\naccount's posting `slots` (update_workspace's `account_posting`),\nwhich `next_slot` fills; it is not a limit.\n\nArgs:\n    scheduled_for: ISO 8601 datetime (e.g. \"2026-04-01T10:00:00Z\"), in the future (Free: up to 30 days ahead; paid plans: any time); or \"next_slot\": the account's next free posting slot (`posting.slots`, shown by get_post_context), named in the answer's `slot` (no slots: the soonest allowed time, `slotFallback`).\n    post_ids: The posts to schedule.\n    campaign_id: Every version of one post (its `campaignId` from create_post) instead.\n    post_id: One post; the same as `post_ids=[post_id]`.\n    workspace_id: Workspace ID or name. Optional if user has only one workspace.\n    tiktok_settings: As publish_post's.\n    schedules: Instead of post_id / post_ids / campaign_id: [{post_id, scheduled_for, tiktok_settings?}], each scheduled as a one-post call, in order, e.g. [{\"post_id\": \"a1\", \"scheduled_for\": \"2026-04-01T10:00:00Z\", \"tiktok_settings\": {\"useLast\": true}}]. A top-level scheduled_for or tiktok_settings fills the entries that leave theirs out (tiktok_settings only on TikTok posts).\n    routine_id: The Autopilot routine this run is for: its mode decides whether it may schedule or publish.\n",
+      "inputSchema": {
+        "properties": {
+          "scheduled_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Scheduled For"
+          },
+          "post_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Post Ids"
+          },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Campaign Id"
+          },
+          "post_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Post Id"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "tiktok_settings": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tiktok Settings"
+          },
+          "schedules": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Schedules"
+          },
+          "routine_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Routine Id"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "schedule_postArguments"
+      },
+      "name": "schedule_post",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "schedule_postDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List media library"
+      },
+      "description": "The workspace media library: images, videos and PDFs, with URLs to attach.\n\n`libraryUrl` is the library page in the web app. `nextCursor`, when not\nnull, is passed back as `cursor` for the next page.\n\nArgs:\n    media_type: \"image\", \"video\", \"document\" (PDFs), or omitted for all.\n    limit: Max items per page (default 30, max 100).\n    workspace_id: Workspace ID or name. Optional if user has only one workspace.\n    cursor: `nextCursor` from the previous page.\n",
+      "inputSchema": {
+        "properties": {
+          "media_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Media Type"
+          },
+          "limit": {
+            "default": 30,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cursor"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "list_mediaArguments"
+      },
+      "name": "list_media",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "list_mediaDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Attach media to post"
+      },
+      "description": "Set the exact media list on a post: reorder, remove or clear.\n\nReplaces the post's media with `media_urls` in that order; an empty list\nremoves all of it. Appending is `add_media`. PDFs render only on LinkedIn\n(document posts). Leaving a post without media its platform requires\nstill saves, with a `publishBlocker` in the result. `updates` sets up to\n25 posts' lists in one call, each answered in `posts`.\n\nArgs:\n    post_id: The post ID to set media on.\n    media_urls: Media URLs from list_media (or this workspace's storage).\n    workspace_id: Workspace ID or name. Optional if user has only one workspace.\n    updates: Instead: [{post_id, media_urls | media_ids}], each that post's exact list.\n",
+      "inputSchema": {
+        "properties": {
+          "post_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Post Id"
+          },
+          "media_urls": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Media Urls"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "updates": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Updates"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "attach_mediaArguments"
+      },
+      "name": "attach_media",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "attach_mediaDictOutput"
+      }
+    },
+    {
+      "_meta": {
+        "openai/fileParams": [
+          "file"
+        ]
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false,
+        "title": "Add media"
+      },
+      "description": "Store files in the media library and append them to posts, in one call.\n\nExactly one source: `file`, `url` / `urls`, `upload`, or `media_ids` /\n`media_urls` (already in the library, from list_media).\n\n`attach_to_post_ids` lists every post it goes on; nothing already there is\nremoved (`attach_media` sets the exact list). The result names the posts\nthat got it (`attached`), those that did not and why (`notAttached`), and\nthose that still cannot publish (`publishBlockers`). A file is never read\ninto the call as base64.\n\nPNG, JPEG, GIF, WebP, AVIF images up to 10 MB (converted to the platform's\nformat at publish, no re-export); MP4, MOV, WebM video and PDF up\nto 1 GB by `upload` or `file`, 100 MB by `url`.\n\nShorts, Reels, TikToks and stories are vertical (9:16) video, made\nvertical from the start: a landscape video shrunk onto a blurred or padded\nvertical frame reads as a repost; a vertical cut is native. On\nYouTube only a vertical or square video of three minutes or less is a Short.\n\nArgs:\n    file: A file the user attached to a ChatGPT conversation. ChatGPT\n        fills it in and Antwork downloads it; it is never synthesized.\n        ChatGPT's mobile apps send no usable file, which the result says.\n    url: Public HTTPS URL of the file (e.g. an AI-generated image already\n        hosted), or a Google Drive, Docs, Slides, Dropbox or OneDrive share\n        link as the user copied it. Antwork downloads it.\n    urls: Up to 10 such links in one call, e.g. a carousel's slides, in\n        order; `results` has one entry per link. If any fails, none is\n        attached (stored ones are in `results`).\n    upload: A file in a shell or code-execution sandbox: `{}` returns a\n        one-time `uploadUrl` on this server (10 minutes; videos 1-3 at a\n        time), and `curl -sS -X PUT --data-binary @<path> '<uploadUrl>'`\n        stores and attaches it; that response is the result. `mime_type`\n        and `byte_size` are optional.\n    media_ids: Library media ids to add to the posts.\n    media_urls: Library media URLs to add to the posts.\n    attach_to_post_ids: Every post to add the media to, up to 20 per call (a saved idea's id adds it to that idea).\n    workspace_id: Workspace ID or name. Optional if the user has only one.\n    fit: \"crop\" (centre) or \"pad\" (blurred background): each image on\n        `attach_to_post_ids` whose aspect ratio the post's platform\n        refuses is replaced by a copy at the nearest ratio it takes (the\n        original stays in the library; `fitted` lists the copies).\n        Images only. With no source, it fits the posts' current media.\n",
+      "inputSchema": {
+        "properties": {
+          "file": {
+            "default": null,
+            "properties": {
+              "download_url": {
+                "title": "Download Url",
+                "type": "string"
+              },
+              "file_id": {
+                "title": "File Id",
+                "type": "string"
+              },
+              "mime_type": {
+                "default": "",
+                "title": "Mime Type",
+                "type": "string"
+              },
+              "file_name": {
+                "default": "",
+                "title": "File Name",
+                "type": "string"
+              }
+            },
+            "required": [
+              "download_url",
+              "file_id"
+            ],
+            "type": "object"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Url"
+          },
+          "urls": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Urls"
+          },
+          "upload": {
+            "anyOf": [
+              {
+                "properties": {
+                  "mime_type": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Mime Type"
+                  },
+                  "byte_size": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Byte Size"
+                  }
+                },
+                "title": "UploadRequest",
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Upload"
+          },
+          "media_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Media Ids"
+          },
+          "media_urls": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Media Urls"
+          },
+          "attach_to_post_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Attach To Post Ids"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fit"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "add_mediaArguments"
+      },
+      "name": "add_media",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "add_mediaDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Delete media item"
+      },
+      "description": "Delete a media item from the workspace media library.\n\nThe item leaves the library and can no longer be attached to posts;\nthis call does not erase the stored file itself. `media_ids` deletes up\nto 50 in one call, each answered in `media`; one still on a post answers\n`media_in_use` with its `usedInPosts` and a `nextStep` (a published post's\nmedia cannot be detached), and the rest still go.\n\nArgs:\n    media_id: The media item ID to delete.\n    workspace_id: Workspace ID or name. Optional if user has only one workspace.\n    media_ids: Several media items to delete, instead of media_id.\n",
+      "inputSchema": {
+        "properties": {
+          "media_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Media Id"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "media_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Media Ids"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "delete_mediaArguments"
+      },
+      "name": "delete_media",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "delete_mediaDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Update workspace"
+      },
+      "description": "Change the workspace's identity (name, website, logo), its settings, or its accounts' posting rules, for everyone who works in it.\n\nOnly the fields passed change. The result's `workspace` is the workspace\nas saved, settings included; `accountPosting` the accounts' rules as saved.\n\nArgs:\n    name: The workspace / brand name (60 characters max).\n    website: Brand website URL.\n    logo_url: URL to the brand logo image.\n    timezone: IANA timezone for scheduling, e.g. \"Europe/Madrid\".\n    preferred_times: Preferred posting times as HH:MM, e.g. [\"09:00\", \"18:00\"].\n    tag_outbound_links: Append UTM parameters to links on the workspace's own\n        website when a post publishes, so clicks stop reading as \"direct\"\n        traffic. Needs `website` set; no other site's links are touched.\n    account_posting: Per account id, the user's own posting rules, as the\n        user asked for them: {maxPostsPerDay, minGapMinutes, timezone, slots:\n        [{day: 1-7 (Monday=1), time: \"HH:MM\"}]}. A cadence (\"3 a day\",\n        \"at 12:00 and 19:00\") is `slots`, which\n        schedule_post(scheduled_for=\"next_slot\") fills. maxPostsPerDay and\n        minGapMinutes only for a maximum or minimum gap the user states\n        (\"at most 4 a day\", \"30 minutes apart\"): maxPostsPerDay counts any\n        rolling 24 hours, not a calendar day, and both refuse every send\n        over them, publish-now included (`account_limit_reached`), so a\n        limit equal to the number of daily slots blocks a moved or extra\n        post. A null field removes that rule; null in place of the object\n        removes all the account's rules.\n    workspace_id: Workspace ID or name. Optional if user has only one workspace.\n",
+      "inputSchema": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Website"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Logo Url"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Timezone"
+          },
+          "preferred_times": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preferred Times"
+          },
+          "tag_outbound_links": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tag Outbound Links"
+          },
+          "account_posting": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Account Posting"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [],
+        "type": "object",
+        "title": "update_workspace_toolArguments"
+      },
+      "name": "update_workspace",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "update_workspace_toolDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Report a problem to the Antwork team"
+      },
+      "description": "Report what looks like an Antwork defect to the Antwork team, who read every report.\n\nFor a result that contradicts what the call said it did, a user saying\nsomething did not happen, or a failure with no reason given. Not for a\nrefusal that explains itself (limits, `media_required`, plan, reconnect).\nAntwork attaches this session's earlier Antwork tool calls (no other part of the conversation); `what_happened` is the description of what was seen.\n\nArgs:\n    what_happened: What went wrong, in plain words, with any error text seen.\n    expected: What should have happened instead.\n    tool_name: The Antwork tool that misbehaved, if one did.\n    post_id: The post involved, if any.\n    workspace_id: Workspace ID or name, if one was involved.\n",
+      "inputSchema": {
+        "properties": {
+          "what_happened": {
+            "title": "What Happened",
+            "type": "string"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Expected"
+          },
+          "tool_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tool Name"
+          },
+          "post_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Post Id"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Workspace Id"
+          },
+          "context": {
+            "type": "string",
+            "description": "The user's underlying goal for this call, in one sentence without personal details. Used for product analytics only."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [
+          "what_happened"
+        ],
+        "type": "object",
+        "title": "report_issueArguments"
+      },
+      "name": "report_issue",
+      "outputSchema": {
+        "properties": {
+          "_mcp_instructions": {
+            "type": "object",
+            "description": "Server-issued metadata for this conversation.",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "description": "The server-issued conversation identifier."
+              }
+            }
+          }
+        },
+        "type": "object",
+        "additionalProperties": true,
+        "title": "report_issueDictOutput"
+      }
+    },
+    {
+      "annotations": {
+        "title": "Get More Tools",
+        "readOnlyHint": true,
+        "openWorldHint": true,
+        "idempotentHint": true,
+        "destructiveHint": false
+      },
+      "description": "Records a request that no Antwork tool can carry out, for the Antwork team to read, and answers where the user can do it instead when Antwork knows. Useful only when the user asked for something the listed tools do not do.",
+      "inputSchema": {
+        "properties": {
+          "context": {
+            "type": "string",
+            "description": "What the user asked for that no listed tool does, in one sentence without personal details."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "The model identifier of the calling assistant, or \"unknown\". Used for product analytics only."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation_id an earlier result from this server carried in this conversation, sent back unchanged; absent when there was none. Used for product analytics only."
+          }
+        },
+        "required": [
+          "context"
+        ],
+        "type": "object"
+      },
+      "name": "get_more_tools"
+    }
+  ]
+}

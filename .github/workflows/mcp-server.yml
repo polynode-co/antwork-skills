@@ -1,0 +1,21 @@
+name: mcp-server
+
+# mcp-server/ is the stdio bridge Glama builds. It must start and list the
+# tools with no key, and forward to the hosted server with one.
+
+on:
+  pull_request:
+    paths: ['mcp-server/**', '.github/workflows/mcp-server.yml']
+  push:
+    branches: [main]
+    paths: ['mcp-server/**', '.github/workflows/mcp-server.yml']
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node --test mcp-server/index.test.mjs
