@@ -1,6 +1,6 @@
 # Antwork: plan, draft, schedule and publish social posts from Claude
 
-Antwork connects Claude to your social accounts. Claude drafts each post in the voice of the account it's for, read from that account's own recent posts. It schedules or publishes only the posts you approve, to **LinkedIn (personal profile or company page), X, Instagram, Facebook Pages, Threads, TikTok, YouTube, Pinterest, Bluesky, Mastodon, Discord, Telegram, Slack and Google Business Profile**.
+Antwork connects Claude to your social accounts. Claude drafts each post in the voice of the account it's for, read from that account's own recent posts. It schedules or publishes them to **LinkedIn (personal profile or company page), X, Instagram, Facebook Pages, Threads, TikTok, YouTube, Pinterest, Bluesky, Mastodon, Discord, Telegram, Slack and Google Business Profile**. Claude is asked to send a post only after you approve it; the section **What Claude can change** below says which tools act in public and what that approval does and does not guarantee.
 
 This plugin bundles the Antwork connector (its MCP server) with skills for the multi-step workflows. The connector alone handles single steps: drafting one post, scheduling, publishing, media and connecting accounts. The skills cover the work that takes several steps and some judgment.
 
@@ -33,7 +33,24 @@ You don't have to type a command: describe what you want ("plan next week", "how
 | `/antwork audit` | A full social-presence audit with a 0–100 Social Health Score. |
 | `/antwork ship` | Turn the current repo's commits, merged PRs or a release into build-in-public posts. Needs Claude working on your computer. |
 
-Nothing is published or scheduled without your approval: every post is a draft until you say otherwise.
+## What Claude can change
+
+The connector has 23 tools. Nine only read (workspaces, accounts, posts, media, metrics, comments). The others write, and these act outside a draft:
+
+| What happens | Tools |
+|---|---|
+| A post goes live in public on a social network | `publish_post` (at once), `schedule_post` (at the time set, with no further prompt), `update_post` when it schedules a post or sets it to repeat or to the evergreen queue |
+| A live post changes | `update_post` (the text of a published post, on the networks that allow edits) |
+| A post is deleted | `delete_post`: from Antwork, and from the networks too when asked to |
+| A public reply is posted on a comment, or a comment is hidden | `reply_to_comment` |
+| Media is stored, attached, detached or deleted | `add_media`, `attach_media`, `delete_media` (the library entry goes; the stored file is not erased by that call) |
+| A workspace is created or changed | `create_workspace`, `update_workspace` (name, website, logo, time zone, posting rules), `set_default_workspace` |
+| Posts are made on a schedule | `manage_routine` creates, changes, pauses, deletes and starts Autopilot routines |
+| A message reaches the Antwork team | `report_issue`, with the session's earlier Antwork tool calls attached |
+
+`create_post` only saves drafts in Antwork. Connecting a social account is your own step: `get_connection_urls` returns a link per network, and the account is connected when you open the link and sign in there. No tool disconnects an account, invites or removes a teammate, changes a role, takes a payment or changes your plan; those happen in the Antwork web app.
+
+**Approval.** A post starts as a draft. The connector asks Claude to schedule or publish a post only after you approved it, and these skills stop for your yes on a plan before they create anything; a calendar or campaign plan you approve is the go-ahead to schedule its posts. The tools that send are marked so your Claude app can ask you to confirm each call, depending on your settings. That is how Claude is asked to behave, not a lock: Antwork's server cannot see your approval. Three things send without a fresh yes each time, once you set them up: an Autopilot routine in schedule or publish mode (draft mode only drafts), a post set to repeat or to the evergreen queue, and a first comment saved on a post. For a lock, turn on approvals in the workspace (Agency plan): every send then waits for a person's yes in Antwork, which no tool can give.
 
 ## The audit's agents
 
@@ -43,7 +60,7 @@ Where subagents are available (Claude Code, Cowork), `/antwork audit` runs five 
 
 The plugin is skills, five audit agents and one MCP server entry. It has no hooks, no scripts that start on their own, no bundled programs, and it adds no software.
 
-- **One MCP server, Antwork's own.** Claude signs in to it with OAuth; the plugin holds no API key or token. What goes through it is what you ask for: the text, media and times of the posts you approve, and reads of your workspaces, connected accounts, posts and their metrics. In Claude Code, each request also carries the header `X-Antwork-Install: antwork-skills`, which tells Antwork the connection came from this plugin rather than one added by hand. Antwork records it as the install source in its own product analytics and uses it for nothing else. What Antwork stores, and for how long, is in its privacy policy.
+- **One MCP server, Antwork's own.** Claude signs in to it with OAuth; the plugin holds no API key or token. What goes through it is what Claude sends when you use it: the text, media and times of the posts it drafts, schedules or publishes, comment replies, workspace and routine settings, and reads of your workspaces, connected accounts, posts, comments and their metrics. In Claude Code, each request also carries the header `X-Antwork-Install: antwork-skills`, which tells Antwork the connection came from this plugin rather than one added by hand. Antwork records it as the install source in its own product analytics and uses it for nothing else. What Antwork stores, and for how long, is in its privacy policy.
 - **Local work a skill asks Claude to do**, only where Claude works on your computer. It shows in your session and follows your permission settings, like anything else Claude runs there:
   - `/antwork ship` reads the current repo's git history (commits, tags and change sizes) and, when a GitHub connector or the GitHub client is at hand, its merged pull requests and releases. It writes nothing to the repo.
   - `/antwork clip` cuts and captions the video on your machine with the ffmpeg you already have. It transcribes with a local speech-to-text model (a Whisper build) if you have one. The skill adds no software: if a tool is missing it tells you and stops, or goes on without captions. It works on a video file you already have and fetches none. The full video stays on your machine, with no cloud transcription; only the clips you approve are uploaded, to Antwork.
